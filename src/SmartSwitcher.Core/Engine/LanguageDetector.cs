@@ -88,15 +88,15 @@ public sealed class LanguageDetector
             return NoSwitch("Protected password");
         }
 
-        // 2. Single-character words (e.g. 'b' -> 'и', 'B' -> 'И')
+        // 2. Exceptions (user manual + persisted learned + session undo memory)
+        if (IsInExceptions(trimmed, settings))
+            return NoSwitch("Exception word");
+
+        // 3. Single-character words (e.g. 'b' -> 'и', 'B' -> 'И', 'e' -> 'у')
         if (trimmed.Length == 1)
         {
             return AnalyzeSingleChar(trimmed[0], currentLayout, recentContextLayout, trailingSeparator);
         }
-
-        // 3. Exceptions (user manual + persisted learned + session undo memory)
-        if (IsInExceptions(trimmed, settings))
-            return NoSwitch("Exception word");
 
         // 4. Code, URLs, emails, paths, digits
         if (settings.PasswordProtectionEnabled && PasswordHeuristic.IsCodeOrUrlOrProtected(trimmed))
@@ -347,29 +347,39 @@ public sealed class LanguageDetector
         return false;
     }
 
+    public bool IsIgnoredOrException(string token, AppSettings settings) =>
+        IsInExceptions(token, settings);
+
     private static DetectionResult AnalyzeSingleChar(
         char ch,
         KeyboardLayout currentLayout,
         KeyboardLayout recentContextLayout,
         char trailingSeparator)
     {
-        // Guard against list markers / hyphenated prefixes like "b)", "b.", "e-"
-        if (trailingSeparator is ')' or '.' or '-')
-            return NoSwitch("Single char list marker");
+        // Guard against list markers / hyphenated prefixes / equations like "b)", "b.", "e-", "e="
+        if (trailingSeparator is ')' or '.' or '-' or '=' or '/' or '\\' or ':')
+            return NoSwitch("Single char list marker/symbol");
 
         if (currentLayout == KeyboardLayout.English)
         {
-            // 'b' / 'B' -> 'и' / 'И': NEVER a standalone English word, always Russian conjunction "и"
-            // 'z' / 'Z' -> 'я' / 'Я': NEVER a standalone English word, always Russian pronoun "я"
-            if (ch is 'b' or 'B' or 'z' or 'Z')
+            // 'b'/'B' -> 'и'/'И', 'z'/'Z' -> 'я'/'Я', and 'e' -> 'у' virtually never stand alone in English
+            // (list/symbol separators are guarded above), while being ultra-common Russian words (#1, #5, #16).
+            if (ch is 'b' or 'B' or 'z' or 'Z' or 'e')
             {
                 var conv = LayoutMapper.ConvertEnToRu(ch.ToString());
                 return new DetectionResult(true, KeyboardLayout.Russian, conv, 0.95, $"Single-letter RU word '{conv}'");
             }
 
-            // Other 1-letter Russian prepositions/pronouns ('в', 'к', 'с', 'у', 'о', 'а') in active Russian context
+            // Uppercase 'E' -> 'У' when not inside active English context (so "Vitamin E is good" stays EN)
+            if (ch == 'E' && recentContextLayout != KeyboardLayout.English)
+            {
+                var conv = LayoutMapper.ConvertEnToRu("E");
+                return new DetectionResult(true, KeyboardLayout.Russian, conv, 0.92, $"Single-letter RU word '{conv}'");
+            }
+
+            // Other 1-letter Russian prepositions/pronouns ('в', 'к', 'с', 'о', 'а') in active Russian context
             if (recentContextLayout == KeyboardLayout.Russian &&
-                ch is 'd' or 'D' or 'r' or 'R' or 'c' or 'C' or 'e' or 'E' or 'j' or 'J' or 'f' or 'F')
+                ch is 'd' or 'D' or 'r' or 'R' or 'c' or 'C' or 'j' or 'J' or 'f' or 'F')
             {
                 var conv = LayoutMapper.ConvertEnToRu(ch.ToString());
                 return new DetectionResult(true, KeyboardLayout.Russian, conv, 0.88, $"Contextual 1-letter RU word '{conv}'");

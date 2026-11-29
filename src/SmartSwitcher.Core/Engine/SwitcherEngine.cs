@@ -23,7 +23,9 @@ public sealed record UndoRecord(
     KeyboardLayout NewLayout,
     string TrailingSeparator,
     SwitchActionType ActionType,
-    DateTime Timestamp
+    DateTime Timestamp,
+    string PrefixOriginal = "",
+    string PrefixReplaced = ""
 );
 
 /// <summary>
@@ -47,7 +49,14 @@ public sealed class SwitcherEngine
     private KeyboardLayout _lastCommittedLayout = KeyboardLayout.Unknown;
     private KeyboardLayout _recentContextLayout = KeyboardLayout.Unknown;
     private bool _midWordSwitchedInCurrentToken;
+    private PendingSingleChar? _pendingSingleChar;
     private UndoRecord? _lastUndo;
+
+    private sealed record PendingSingleChar(
+        string OriginalChar,
+        string Separator,
+        KeyboardLayout OriginalLayout,
+        DateTime Timestamp);
 
     // Backspace auto-learning tracking (SmartSwitcher behavior)
     private UndoRecord? _backspaceLearningCandidate;
@@ -87,12 +96,14 @@ public sealed class SwitcherEngine
     {
         _currentWord.Clear();
         _midWordSwitchedInCurrentToken = false;
+        _pendingSingleChar = null;
     }
 
     public void OnContextReset()
     {
         _currentWord.Clear();
         _midWordSwitchedInCurrentToken = false;
+        _pendingSingleChar = null;
         _lastCommittedWord = string.Empty;
         _lastCommittedSeparator = string.Empty;
         _lastUndo = null;
@@ -111,6 +122,7 @@ public sealed class SwitcherEngine
         else
         {
             _midWordSwitchedInCurrentToken = false;
+            _pendingSingleChar = null;
             _lastCommittedWord = string.Empty;
             _lastCommittedSeparator = string.Empty;
             _lastUndo = null;
@@ -147,7 +159,10 @@ public sealed class SwitcherEngine
             _midWordSwitchedInCurrentToken = false;
 
             if (string.IsNullOrEmpty(word))
+            {
+                _pendingSingleChar = null;
                 return null;
+            }
 
             // Check if user erased the previous auto-switched word with Backspace and retyped original!
             if (_backspaceLearningCandidate is not null &&
@@ -157,7 +172,8 @@ public sealed class SwitcherEngine
                 var learned = _backspaceLearningCandidate.OriginalWord;
                 _backspaceLearningCandidate = null;
                 _backspacesSinceAutoSwitch = 0;
-                if (!_dictionaries.IsCoreProtectedWord(learned))
+                _pendingSingleChar = null;
+                if (learned.Length >= 2 && !_dictionaries.IsCoreProtectedWord(learned))
                 {
                     _detector.LearnIgnoredWord(learned);
                     OnWordLearned?.Invoke(learned);
@@ -179,7 +195,10 @@ public sealed class SwitcherEngine
             _lastCommittedLayout = currentLayout;
 
             if (IsPaused)
+            {
+                _pendingSingleChar = null;
                 return null;
+            }
 
             // Normalize accidental inverted CapsLock casing (e.g. "gHBDTN" -> "Ghbdtn")
             // BEFORE LanguageDetector so PasswordHeuristic camelCase guards do not block EN->RU recovery.
@@ -199,6 +218,13 @@ public sealed class SwitcherEngine
                     var convertedSep = convertedSepChar.ToString();
                     var finalWord = detection.ConvertedWord;
                     bool turnOffCaps = hasInvertedCaps && !detection.IsPasswordForce;
+
+                    string prefixOrig = string.Empty;
+                    string prefixRepl = string.Empty;
+                    if (!detection.IsPasswordForce)
+                        TryConsumePendingSingleChar(currentLayout, detection.TargetLayout, out prefixOrig, out prefixRepl);
+                    else
+                        _pendingSingleChar = null;
 
                     // Chain Smart Tricks + Ё-ficator if switched into Russian (and not a password)
                     if (!detection.IsPasswordForce && detection.TargetLayout == KeyboardLayout.Russian)
@@ -226,10 +252,12 @@ public sealed class SwitcherEngine
                         detection.TargetLayout,
                         convertedSep,
                         actionType,
-                        DateTime.UtcNow);
+                        DateTime.UtcNow,
+                        PrefixOriginal: prefixOrig,
+                        PrefixReplaced: prefixRepl);
 
                     _lastUndo = record;
-                    if (actionType == SwitchActionType.AutoSwitch)
+                    if (actionType == SwitchActionType.AutoSwitch && prefixOrig.Length == 0 && word.Length >= 2)
                         _backspaceLearningCandidate = record;
 
                     _lastCommittedWord = finalWord;
@@ -239,18 +267,27 @@ public sealed class SwitcherEngine
 
                     return new EngineCommand(
                         actionType,
-                        BackspaceCount: word.Length,
-                        ReplacementText: finalWord + convertedSep,
+                        BackspaceCount: prefixOrig.Length + word.Length,
+                        ReplacementText: prefixRepl + finalWord + convertedSep,
                         FromLayout: currentLayout,
                         ToLayout: detection.TargetLayout,
-                        OriginalWord: word,
+                        OriginalWord: prefixOrig + word,
                         SwitchSystemLayout: true,
                         SuppressTriggerKey: true,
                         TurnOffCapsLock: turnOffCaps);
                 }
             }
 
-            _recentContextLayout = currentLayout;
+            bool becamePendingSingle = ch == ' ' &&
+                                       word.Length == 1 &&
+                                       IsPendingAmbiguousSingleChar(word[0], currentLayout) &&
+                                       !_detector.IsIgnoredOrException(word, Settings);
+            _pendingSingleChar = becamePendingSingle
+                ? new PendingSingleChar(word, sep, currentLayout, DateTime.UtcNow)
+                : null;
+
+            if (!becamePendingSingle && HasAnyLetter(word))
+                _recentContextLayout = currentLayout;
 
             // 1.5 Accidental CapsLock fix in current layout ("пРИВЕТ" -> "Привет" + turn off CapsLock)
             if (capsLockOn && Settings.AutoFixCapsLockEnabled &&
@@ -376,6 +413,8 @@ public sealed class SwitcherEngine
                 var partial = _detector.AnalyzePartial(prefixForDetection, currentLayout, Settings, _recentContextLayout);
                 if (partial.ShouldSwitch)
                 {
+                    TryConsumePendingSingleChar(currentLayout, partial.TargetLayout, out var prefixOrig, out var prefixRepl);
+
                     var convertedPrefix = partial.ConvertedWord;
                     _currentWord.Clear();
                     _currentWord.Append(convertedPrefix);
@@ -389,18 +428,20 @@ public sealed class SwitcherEngine
                         partial.TargetLayout,
                         string.Empty,
                         SwitchActionType.AutoSwitch,
-                        DateTime.UtcNow);
+                        DateTime.UtcNow,
+                        PrefixOriginal: prefixOrig,
+                        PrefixReplaced: prefixRepl);
 
                     _lastUndo = record;
-                    _backspaceLearningCandidate = record;
+                    _backspaceLearningCandidate = prefixOrig.Length == 0 ? record : null;
 
                     return new EngineCommand(
                         SwitchActionType.AutoSwitch,
-                        BackspaceCount: rawPrefix.Length - 1,
-                        ReplacementText: convertedPrefix,
+                        BackspaceCount: prefixOrig.Length + (rawPrefix.Length - 1),
+                        ReplacementText: prefixRepl + convertedPrefix,
                         FromLayout: currentLayout,
                         ToLayout: partial.TargetLayout,
-                        OriginalWord: rawPrefix,
+                        OriginalWord: prefixOrig + rawPrefix,
                         SwitchSystemLayout: true,
                         SuppressTriggerKey: true,
                         TurnOffCapsLock: hasInvertedCaps);
@@ -411,6 +452,7 @@ public sealed class SwitcherEngine
         {
             _currentWord.Clear();
             _midWordSwitchedInCurrentToken = false;
+            _pendingSingleChar = null;
         }
 
         return null;
@@ -435,16 +477,18 @@ public sealed class SwitcherEngine
             _lastUndo = null;
             _backspaceLearningCandidate = null;
             _midWordSwitchedInCurrentToken = false;
+            _pendingSingleChar = null;
 
             if (undo.ActionType == SwitchActionType.AutoSwitch &&
+                undo.OriginalWord.Length >= 2 &&
                 !_dictionaries.IsCoreProtectedWord(undo.OriginalWord))
             {
                 _detector.LearnIgnoredWord(undo.OriginalWord);
                 OnWordLearned?.Invoke(undo.OriginalWord);
             }
 
-            int bsCount = undo.ReplacedWord.Length + undo.TrailingSeparator.Length;
-            string restored = undo.OriginalWord + undo.TrailingSeparator;
+            int bsCount = undo.PrefixReplaced.Length + undo.ReplacedWord.Length + undo.TrailingSeparator.Length;
+            string restored = undo.PrefixOriginal + undo.OriginalWord + undo.TrailingSeparator;
 
             if (canUndoMidWord)
             {
@@ -464,7 +508,7 @@ public sealed class SwitcherEngine
                 ReplacementText: restored,
                 FromLayout: undo.NewLayout,
                 ToLayout: undo.OriginalLayout,
-                OriginalWord: undo.ReplacedWord,
+                OriginalWord: undo.PrefixOriginal + undo.ReplacedWord,
                 SwitchSystemLayout: undo.NewLayout != undo.OriginalLayout,
                 SuppressTriggerKey: false);
         }
@@ -472,6 +516,7 @@ public sealed class SwitcherEngine
         // Case 2: Convert word currently being typed
         if (_currentWord.Length > 0)
         {
+            _pendingSingleChar = null;
             var word = _currentWord.ToString();
             var targetLayout = currentLayout == KeyboardLayout.English
                 ? KeyboardLayout.Russian
@@ -496,6 +541,7 @@ public sealed class SwitcherEngine
         // Case 3: Convert last committed word (after space/punctuation)
         if (!string.IsNullOrEmpty(_lastCommittedWord))
         {
+            _pendingSingleChar = null;
             var word = _lastCommittedWord;
             var sep = _lastCommittedSeparator;
             var fromLayout = _lastCommittedLayout != KeyboardLayout.Unknown ? _lastCommittedLayout : currentLayout;
@@ -520,6 +566,45 @@ public sealed class SwitcherEngine
         }
 
         return null;
+    }
+
+    private void TryConsumePendingSingleChar(
+        KeyboardLayout currentLayout,
+        KeyboardLayout targetLayout,
+        out string prefixOrig,
+        out string prefixRepl)
+    {
+        if (_pendingSingleChar is { } pending &&
+            pending.OriginalLayout == currentLayout &&
+            (DateTime.UtcNow - pending.Timestamp).TotalSeconds <= 10)
+        {
+            prefixOrig = pending.OriginalChar + pending.Separator;
+            prefixRepl = LayoutMapper.Convert(pending.OriginalChar, pending.OriginalLayout, targetLayout) + pending.Separator;
+        }
+        else
+        {
+            prefixOrig = string.Empty;
+            prefixRepl = string.Empty;
+        }
+
+        _pendingSingleChar = null;
+    }
+
+    private static bool IsPendingAmbiguousSingleChar(char ch, KeyboardLayout layout) => layout switch
+    {
+        KeyboardLayout.English => ch is 'd' or 'D' or 'r' or 'R' or 'c' or 'C' or 'e' or 'E' or 'j' or 'J' or 'f' or 'F',
+        KeyboardLayout.Russian => ch is 'ф' or 'Ф' or 'ш' or 'Ш',
+        _ => false
+    };
+
+    private static bool HasAnyLetter(string token)
+    {
+        foreach (char c in token)
+        {
+            if (char.IsLetter(c))
+                return true;
+        }
+        return false;
     }
 
     private static bool IsWordBoundary(char ch, KeyboardLayout currentLayout)

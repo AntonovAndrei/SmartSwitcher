@@ -62,6 +62,8 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     [InlineData("B", KeyboardLayout.English, KeyboardLayout.Russian, "И")]
     [InlineData("z", KeyboardLayout.English, KeyboardLayout.Russian, "я")]
     [InlineData("Z", KeyboardLayout.English, KeyboardLayout.Russian, "Я")]
+    [InlineData("e", KeyboardLayout.English, KeyboardLayout.Russian, "у")]
+    [InlineData("E", KeyboardLayout.English, KeyboardLayout.Russian, "У")]
     [InlineData("Bdfy", KeyboardLayout.English, KeyboardLayout.Russian, "Иван")]
     public void LanguageDetector_SwitchesSingleLetterAndCapitalI(
         string word, KeyboardLayout layout, KeyboardLayout expectedTarget, string expectedConverted)
@@ -547,6 +549,98 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
 
         Assert.False(SmartConfigSerializer.TryImportJson("{invalid-json", _settings, out _, out var badErr));
         Assert.False(string.IsNullOrWhiteSpace(badErr));
+    }
+
+    [Fact]
+    public void LanguageDetector_ProtectsSingleEWithListOrSymbolSeparators_AndEnglishUppercaseE()
+    {
+        var detector = new LanguageDetector(_dict);
+
+        foreach (char sep in new[] { ')', '.', '-', '=', '/', '\\', ':' })
+        {
+            Assert.False(detector.Analyze("e", KeyboardLayout.English, _settings, trailingSeparator: sep).ShouldSwitch);
+        }
+
+        // In active English prose, uppercase 'E' stays English ("Vitamin E is good")
+        Assert.False(detector.Analyze("E", KeyboardLayout.English, _settings, recentContextLayout: KeyboardLayout.English).ShouldSwitch);
+
+        // User exception word still blocks single-letter switching
+        var withException = new AppSettings
+        {
+            ExceptionWords = new List<string>(_settings.ExceptionWords) { "e" }
+        };
+        Assert.False(detector.Analyze("e", KeyboardLayout.English, withException).ShouldSwitch);
+    }
+
+    [Theory]
+    [InlineData("e ", KeyboardLayout.English, "у ", KeyboardLayout.Russian)]
+    [InlineData("SmartSwitcher e vtyz ", KeyboardLayout.English, "SmartSwitcher у меня ", KeyboardLayout.Russian)]
+    [InlineData("SmartSwitcher. E vtyz ", KeyboardLayout.English, "SmartSwitcher. У меня ", KeyboardLayout.Russian)]
+    [InlineData("d ljvt ", KeyboardLayout.English, "в доме ", KeyboardLayout.Russian)]
+    [InlineData("c nj,jq ", KeyboardLayout.English, "с тобой ", KeyboardLayout.Russian)]
+    [InlineData("r lheue ", KeyboardLayout.English, "к другу ", KeyboardLayout.Russian)]
+    [InlineData("j nt,t ", KeyboardLayout.English, "о тебе ", KeyboardLayout.Russian)]
+    [InlineData("f tckb ", KeyboardLayout.English, "а если ", KeyboardLayout.Russian)]
+    [InlineData("d gjytltkmybr", KeyboardLayout.English, "в понедельник", KeyboardLayout.Russian)]
+    [InlineData("привет ф пщщв ", KeyboardLayout.Russian, "привет a good ", KeyboardLayout.English)]
+    [InlineData("d  ljvt ", KeyboardLayout.English, "d  доме ", KeyboardLayout.Russian)]
+    public void SwitcherEngine_SingleEAndNeighborRetroactiveSwitching(
+        string typed, KeyboardLayout startLayout, string expectedText, KeyboardLayout expectedLayout)
+    {
+        var engine = new SwitcherEngine(_settings, _dict);
+        var res = SimulateTypingDetailed(engine, typed, startLayout);
+
+        Assert.Equal(expectedText, res.Text);
+        Assert.Equal(expectedLayout, res.FinalLayout);
+    }
+
+    [Theory]
+    [InlineData("Vitamin E is good ")]
+    [InlineData("Press F to pay respects ")]
+    [InlineData("Vitamin C is great ")]
+    [InlineData("Option D works ")]
+    [InlineData("C is fast ")]
+    public void SwitcherEngine_ZeroFalsePositives_OnEnglishSingleLettersAndAcronyms(string validEnglish)
+    {
+        var engine = new SwitcherEngine(_settings, _dict);
+        var res = SimulateTypingDetailed(engine, validEnglish, KeyboardLayout.English);
+
+        Assert.Equal(validEnglish, res.Text);
+        Assert.Equal(KeyboardLayout.English, res.FinalLayout);
+    }
+
+    [Fact]
+    public void SwitcherEngine_UndoAfterRetroactiveSinglePrefix_AndAfterSingleE()
+    {
+        // 1. Retroactive undo: "d ljvt " -> "в доме ", then Undo -> restores "d ljvt " cleanly
+        var engineRetro = new SwitcherEngine(_settings, _dict);
+        var retro = SimulateTypingDetailed(engineRetro, "d ljvt ", KeyboardLayout.English);
+        Assert.Equal("в доме ", retro.Text);
+        Assert.Equal(KeyboardLayout.Russian, retro.FinalLayout);
+
+        var undoRetro = engineRetro.OnManualConvertOrUndo(KeyboardLayout.Russian, preferUndo: true);
+        Assert.NotNull(undoRetro);
+        Assert.Equal(SwitchActionType.Undo, undoRetro!.ActionType);
+        Assert.Equal("в доме ".Length, undoRetro.BackspaceCount);
+        Assert.Equal("d ljvt ", undoRetro.ReplacementText);
+        Assert.Equal(KeyboardLayout.English, undoRetro.ToLayout);
+
+        // 2. Single-letter Undo ("e " -> "у ") restores "e " WITHOUT permanently learning "e"
+        var engineSingle = new SwitcherEngine(_settings, _dict);
+        string? learned = null;
+        engineSingle.OnWordLearned += w => learned = w;
+
+        var single = SimulateTypingDetailed(engineSingle, "e ", KeyboardLayout.English);
+        Assert.Equal("у ", single.Text);
+
+        var undoSingle = engineSingle.OnManualConvertOrUndo(KeyboardLayout.Russian, preferUndo: true);
+        Assert.NotNull(undoSingle);
+        Assert.Equal("e ", undoSingle!.ReplacementText);
+        Assert.Null(learned);
+
+        // Next time user types "e " again in this session, it STILL switches to "у "
+        var retype = SimulateTypingDetailed(engineSingle, "e ", KeyboardLayout.English);
+        Assert.Equal("у ", retype.Text);
     }
 
     private static (string Text, KeyboardLayout FinalLayout, bool CapsOn, List<EngineCommand> Commands) SimulateTypingDetailed(

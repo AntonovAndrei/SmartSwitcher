@@ -13,7 +13,7 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
     private readonly ITestOutputHelper _output;
     private readonly AppSettings _settings = new();
 
-    private static readonly HashSet<string> ContextualOnlyRuSingle = ["а", "в", "к", "о", "с", "у"];
+    private static readonly HashSet<string> ContextualOnlyRuSingle = ["а", "в", "к", "о", "с"];
     private static readonly HashSet<string> ContextualOnlyEnSingle = ["a", "i"];
 
     // Ambiguous collisions where preserving the valid word in its own layout is mandatory when typed standalone
@@ -57,7 +57,9 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
                      ("Gjybvf.", "Понимаю"),
                      ("z", "я"),
                      ("b", "и"),
-                     ("B", "И")
+                     ("B", "И"),
+                     ("e", "у"),
+                     ("E", "У")
                  })
         {
             var res = detector.Analyze(typedEn, KeyboardLayout.English, _settings);
@@ -310,7 +312,13 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
             "Поэтому я так и решил ",
             "Происходит что-то странное ",
             "Отлично поработали сегодня ",
-            "Увидимся в понедельник утром "
+            "Увидимся в понедельник утром ",
+            "у меня все работает отлично ",
+            "У тебя есть время сейчас ",
+            "в доме тепло и спокойно ",
+            "с тобой приятно общаться ",
+            "к вечеру все будет готово ",
+            "а если попробовать еще раз "
         };
 
         var enPhrases = new[]

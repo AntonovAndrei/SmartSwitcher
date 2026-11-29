@@ -1,0 +1,93 @@
+Date : 2026-11-29 20:27:52
+Directory : c:\AI\Antigravity\SmartSwitcher\src
+Total : 46 files,  7842 codes, 296 comments, 1258 blanks, all 9396 lines
+
+Languages
++---------------+------------+------------+------------+------------+------------+
+| language      | files      | code       | comment    | blank      | total      |
++---------------+------------+------------+------------+------------+------------+
+| C#            |         34 |      6,505 |        293 |      1,095 |      7,893 |
+| ASP.NET Razor |          8 |      1,038 |          0 |        119 |      1,157 |
+| PostCSS       |          1 |        233 |          3 |         35 |        271 |
+| XML           |          2 |         46 |          0 |          7 |         53 |
+| HTML          |          1 |         20 |          0 |          2 |         22 |
++---------------+------------+------------+------------+------------+------------+
+
+Directories
++---------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| path                                                                                        | files      | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+| .                                                                                           |         46 |      7,842 |        296 |      1,258 |      9,396 |
+| SmartSwitcher.App                                                                           |         31 |      5,361 |        115 |        825 |      6,301 |
+| SmartSwitcher.App (Files)                                                                   |          3 |        280 |          2 |         42 |        324 |
+| SmartSwitcher.App\Components                                                                |          7 |      1,020 |          0 |        118 |      1,138 |
+| SmartSwitcher.App\Components (Files)                                                        |          1 |         26 |          0 |          5 |         31 |
+| SmartSwitcher.App\Components\Layout                                                         |          1 |         18 |          0 |          6 |         24 |
+| SmartSwitcher.App\Components\Pages                                                          |          1 |        257 |          0 |         28 |        285 |
+| SmartSwitcher.App\Components\Views                                                          |          4 |        719 |          0 |         79 |        798 |
+| SmartSwitcher.App\Store                                                                     |          5 |        493 |          5 |         80 |        578 |
+| SmartSwitcher.App\Theme                                                                     |          1 |        283 |          5 |         14 |        302 |
+| SmartSwitcher.App\Win32                                                                     |         13 |      3,032 |        100 |        534 |      3,666 |
+| SmartSwitcher.App\wwwroot                                                                   |          2 |        253 |          3 |         37 |        293 |
+| SmartSwitcher.App\wwwroot (Files)                                                           |          1 |         20 |          0 |          2 |         22 |
+| SmartSwitcher.App\wwwroot\css                                                               |          1 |        233 |          3 |         35 |        271 |
+| SmartSwitcher.Core                                                                          |         15 |      2,481 |        181 |        433 |      3,095 |
+| SmartSwitcher.Core (Files)                                                                  |          1 |         11 |          0 |          2 |         13 |
+| SmartSwitcher.Core\Engine                                                                   |          9 |      1,931 |        160 |        350 |      2,441 |
+| SmartSwitcher.Core\Layout                                                                   |          1 |        110 |          9 |         23 |        142 |
+| SmartSwitcher.Core\Models                                                                   |          2 |        105 |          7 |         17 |        129 |
+| SmartSwitcher.Core\Services                                                                 |          2 |        324 |          5 |         41 |        370 |
++---------------------------------------------------------------------------------------------+------------+------------+------------+------------+------------+
+
+Files
++---------------------------------------------------------------------------------------------+---------------+------------+------------+------------+------------+
+| filename                                                                                    | language      | code       | comment    | blank      | total      |
++---------------------------------------------------------------------------------------------+---------------+------------+------------+------------+------------+
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\App.razor                  | ASP.NET Razor |         26 |          0 |          5 |         31 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Layout\MainLayout.razor    | ASP.NET Razor |         18 |          0 |          6 |         24 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Pages\Dashboard.razor      | ASP.NET Razor |        257 |          0 |         28 |        285 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Views\AppearanceView.razor | ASP.NET Razor |        110 |          0 |         12 |        122 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Views\ExceptionsView.razor | ASP.NET Razor |        318 |          0 |         34 |        352 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Views\KeysView.razor       | ASP.NET Razor |        148 |          0 |         16 |        164 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Components\Views\SystemView.razor     | ASP.NET Razor |        143 |          0 |         17 |        160 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Program.cs                            | C#            |        227 |          2 |         36 |        265 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\SmartSwitcher.App.csproj              | XML           |         35 |          0 |          5 |         40 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Store\SwitcherActions.cs              | C#            |         20 |          0 |          3 |         23 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Store\SwitcherEffects.cs              | C#            |        167 |          0 |         22 |        189 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Store\SwitcherReducers.cs             | C#            |        132 |          0 |         26 |        158 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Store\SwitcherRuntimeBridge.cs        | C#            |        149 |          5 |         24 |        178 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Store\SwitcherState.cs                | C#            |         25 |          0 |          5 |         30 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Theme\PaletteCatalog.cs               | C#            |        283 |          5 |         14 |        302 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\ActiveWindowService.cs          | C#            |        353 |         10 |         65 |        428 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\AtelierToastService.cs          | C#            |        350 |         11 |         59 |        420 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\AutostartService.cs             | C#            |         42 |          1 |          6 |         49 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\CaretBadgeService.cs            | C#            |        313 |          8 |         52 |        373 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\ConfigFileDialogService.cs      | C#            |         54 |          0 |          5 |         59 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\DiagnosticLog.cs                | C#            |         23 |          0 |          5 |         28 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\KeyboardMouseHookService.cs     | C#            |        644 |         33 |         98 |        775 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\LayeredWindowHelper.cs          | C#            |         76 |          4 |         12 |         92 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\NativeMethods.cs                | C#            |        333 |          0 |         82 |        415 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\SoundService.cs                 | C#            |        117 |          6 |         21 |        144 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\TextInjectorService.cs          | C#            |        403 |         17 |         67 |        487 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\TrayIconService.cs              | C#            |        246 |          4 |         45 |        295 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\Win32\WindowThemeHelper.cs            | C#            |         78 |          6 |         17 |        101 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\_Imports.razor                        | ASP.NET Razor |         18 |          0 |          1 |         19 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\wwwroot\css\app.css                   | PostCSS       |        233 |          3 |         35 |        271 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.App\wwwroot\index.html                    | HTML          |         20 |          0 |          2 |         22 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\CaseAndCapsEngine.cs          | C#            |        108 |          4 |         23 |        135 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\DictionaryProvider.cs         | C#            |        147 |          5 |         24 |        176 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\LanguageDetector.cs           | C#            |        379 |         49 |         82 |        510 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\NgramModel.cs                 | C#            |        181 |          5 |         33 |        219 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\PasswordHeuristic.cs          | C#            |        142 |         26 |         29 |        197 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\SmartTricksEngine.cs          | C#            |        239 |         27 |         50 |        316 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\SwitcherEngine.cs             | C#            |        515 |         32 |         77 |        624 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\TypoCorrector.cs              | C#            |        184 |          8 |         22 |        214 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Engine\YoFicator.cs                  | C#            |         36 |          4 |         10 |         50 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Layout\LayoutMapper.cs               | C#            |        110 |          9 |         23 |        142 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Models\AppSettings.cs                | C#            |         68 |          7 |         12 |         87 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Models\SwitchModels.cs               | C#            |         37 |          0 |          5 |         42 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Services\SettingsStore.cs            | C#            |         99 |          1 |         14 |        114 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\Services\SmartConfigSerializer.cs    | C#            |        225 |          4 |         27 |        256 |
+| c:\AI\Antigravity\SmartSwitcher\src\SmartSwitcher.Core\SmartSwitcher.Core.csproj            | XML           |         11 |          0 |          2 |         13 |
+| Total                                                                                       |               |      7,842 |        296 |      1,258 |      9,396 |
++---------------------------------------------------------------------------------------------+---------------+------------+------------+------------+------------+
