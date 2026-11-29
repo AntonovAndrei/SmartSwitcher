@@ -1,0 +1,30 @@
+@inject IDispatcher Dispatcher
+@inject SwitcherRuntimeBridge RuntimeBridge
+
+<Fluxor.Blazor.Web.StoreInitializer />
+
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" DefaultLayout="@typeof(MainLayout)" />
+    </Found>
+    <NotFound>
+        <LayoutView Layout="@typeof(MainLayout)">
+            <MudText Typo="Typo.h6" Class="pa-6">Страница не найдена</MudText>
+        </LayoutView>
+    </NotFound>
+</Router>
+
+@code {
+    protected override void OnInitialized()
+    {
+        RuntimeBridge.Attach(Dispatcher, action => _ = InvokeAsync(action));
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            RuntimeBridge.NotifyUiReady();
+        }
+    }
+}

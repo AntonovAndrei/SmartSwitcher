@@ -1,0 +1,270 @@
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+}
+
+.ss-root,
+.ss-root * {
+    box-sizing: border-box;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.ss-mono {
+    font-family: 'Cascadia Code', 'JetBrains Mono', 'Consolas', monospace !important;
+}
+
+.ss-root {
+    width: 100%;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    color: var(--ss-text);
+    background: var(--ss-cream);
+}
+
+.ss-stage {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    position: relative;
+}
+
+.ss-stage-track {
+    display: flex;
+    width: 200%;
+    height: 100%;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ss-stage-track.in-sub {
+    transform: translateX(-50%);
+}
+
+.ss-page {
+    width: 50%;
+    height: 100%;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* Soft Claude Atelier Switch */
+.ss-toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    padding: 0;
+    border: none;
+    margin: 0;
+    outline: none;
+    cursor: pointer;
+    display: inline-block;
+    flex-shrink: 0;
+    transition: background-color 160ms ease;
+    background: var(--ss-off-track);
+}
+
+.ss-toggle.on {
+    background: var(--ss-primary);
+}
+
+.ss-toggle-knob {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.22);
+    display: block;
+    pointer-events: none;
+    transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ss-toggle.on .ss-toggle-knob {
+    transform: translateX(16px);
+}
+
+.ss-toggle.off .ss-toggle-knob {
+    transform: translateX(0);
+}
+
+/* Interactive Rows */
+.ss-row {
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    padding: 6.5px 9px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: background-color 130ms ease;
+}
+
+.ss-row:hover {
+    background: var(--ss-hover);
+}
+
+.ss-icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    padding: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color 130ms ease, border-color 130ms ease;
+}
+
+.ss-icon-btn:hover {
+    background: var(--ss-hover);
+}
+
+.ss-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    background: var(--ss-pure);
+    border: 1px solid var(--ss-tint-border);
+    color: var(--ss-text);
+}
+
+.ss-chip-meta {
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--ss-plate);
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--ss-muted);
+    white-space: nowrap;
+}
+
+/* Discrete Styled Scrollbars (no scrollbar-width override in Chromium/WebView2) */
+.ss-scroll::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+.ss-scroll::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 4px 0;
+}
+
+.ss-scroll::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: var(--ss-tint-border);
+}
+
+.ss-scroll::-webkit-scrollbar-thumb:hover {
+    background: var(--ss-muted);
+}
+
+.ss-scroll::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+.ss-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+select.ss-input {
+    background-color: var(--ss-pure);
+    color: var(--ss-text);
+}
+
+.ss-input {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-tint-border);
+    background: var(--ss-pure);
+    color: var(--ss-text);
+    font-size: 11.5px;
+    outline: none;
+    transition: border-color 130ms ease;
+}
+
+.ss-input:focus {
+    border-color: var(--ss-primary);
+}
+
+.ss-input::placeholder {
+    color: var(--ss-muted);
+    opacity: 0.78;
+}
+
+.ss-btn-primary {
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 8px;
+    border: none;
+    background: var(--ss-primary);
+    color: var(--ss-primary-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 130ms ease;
+}
+
+.ss-btn-primary:hover {
+    opacity: 0.92;
+}
+
+.ss-btn-soft {
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-tint-border);
+    background: var(--ss-pure);
+    color: var(--ss-text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 130ms ease;
+}
+
+.ss-btn-soft:hover {
+    background: var(--ss-plate);
+}
+
+.ss-pal-card {
+    text-align: left;
+    cursor: pointer;
+    min-width: 0;
+    padding: 7px 8px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    transition: transform 120ms ease, border-color 140ms ease;
+}
+
+.ss-pal-card:hover {
+    transform: translateY(-1px);
+}

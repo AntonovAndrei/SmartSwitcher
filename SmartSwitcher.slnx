@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SmartSwitcher.Core/SmartSwitcher.Core.csproj" />
+    <Project Path="src/SmartSwitcher.App/SmartSwitcher.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SmartSwitcher.Core.Tests/SmartSwitcher.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+@inject IState<SwitcherState> State
+@implements IDisposable
+
+<MudThemeProvider IsDarkMode="@State.Value.Settings.DarkMode" />
+
+<div class="ss-root" style="@PaletteCatalog.BuildCssVariables(State.Value.Settings.PaletteId, State.Value.Settings.DarkMode)">
+    @Body
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        State.StateChanged += OnStateChanged;
+    }
+
+    private void OnStateChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        State.StateChanged -= OnStateChanged;
+    }
+}

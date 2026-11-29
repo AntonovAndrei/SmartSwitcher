@@ -1,0 +1,351 @@
+@using System.IO
+@inject IState<SwitcherState> State
+@inject IDispatcher Dispatcher
+@inject ConfigFileDialogService FileDialogs
+@inject AtelierToastService Toasts
+
+@{
+    var s = State.Value.Settings;
+    int totalWords = s.ExceptionWords.Count + s.LearnedExceptionWords.Count;
+    int appsCount = s.ExceptionApps.Count;
+}
+
+<div style="height:100%;display:flex;flex-direction:column;background:linear-gradient(180deg, var(--ss-soft-wash-alt) 0%, var(--ss-cream) 26%, var(--ss-cream) 100%);">
+    <div style="padding:12px 16px 10px;border-bottom:1px solid var(--ss-divider);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+            <button type="button" @onclick="OnBack" title="Назад"
+                    style="width:28px;height:28px;border-radius:8px;border:1px solid var(--ss-tint-border);background:var(--ss-pure);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ss-text);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div style="min-width:0;">
+                <div style="font-size:13.5px;font-weight:700;color:var(--ss-text);line-height:1.15;">Исключения</div>
+                <div style="font-size:10.5px;color:var(--ss-muted);margin-top:1px;">Слова с поиском и открытые программы</div>
+            </div>
+        </div>
+        <span class="ss-chip-meta">@(totalWords + appsCount) всего</span>
+    </div>
+
+    <!-- Segmented Tabs -->
+    <div style="padding:8px 14px 0;flex-shrink:0;">
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px;padding:3px;border-radius:10px;background:var(--ss-pill);border:1px solid var(--ss-tint-border);">
+            <button type="button" @onclick="@(() => SwitchTab("words"))"
+                    style="border:none;cursor:pointer;padding:5.5px 8px;border-radius:7px;font-size:11.5px;font-weight:600;background:@(_tab == "words" ? "var(--ss-pure)" : "transparent");color:@(_tab == "words" ? "var(--ss-text)" : "var(--ss-muted)");box-shadow:@(_tab == "words" ? "0 1px 2px rgba(0,0,0,0.06)" : "none");">
+                Слова (@totalWords)
+            </button>
+            <button type="button" @onclick="@(() => SwitchTab("apps"))"
+                    style="border:none;cursor:pointer;padding:5.5px 8px;border-radius:7px;font-size:11.5px;font-weight:600;background:@(_tab == "apps" ? "var(--ss-pure)" : "transparent");color:@(_tab == "apps" ? "var(--ss-text)" : "var(--ss-muted)");box-shadow:@(_tab == "apps" ? "0 1px 2px rgba(0,0,0,0.06)" : "none");">
+                Программы (@appsCount)
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_statusMessage))
+    {
+        <div style="margin:6px 14px 0;padding:5px 9px;border-radius:8px;border:1px solid var(--ss-tint-border);background:var(--ss-plate);color:var(--ss-text);font-size:10.5px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+            <span>@_statusMessage</span>
+            <button type="button" @onclick="@(() => _statusMessage = null)" style="border:none;background:transparent;color:var(--ss-muted);cursor:pointer;font-size:12px;">×</button>
+        </div>
+    }
+
+    @if (_tab == "words")
+    {
+        var items = BuildFilteredWords(s);
+        <div style="flex:1;min-height:0;padding:8px 14px 11px;display:flex;flex-direction:column;gap:7px;">
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <input class="ss-input" style="flex:1;min-width:0;" @bind="_newWord" @bind:event="oninput"
+                       @onkeydown="HandleWordKeyDown" placeholder="Новое слово-исключение..." />
+                <button type="button" class="ss-btn-primary" style="width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" @onclick="AddWord" title="Добавить слово">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+                <button type="button" class="ss-btn-soft" style="width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" @onclick="ExportConfig" title="Выгрузить в .ssconfig">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </button>
+                <button type="button" class="ss-btn-soft" style="width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" @onclick="ImportConfig" title="Загрузить из .ssconfig">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <input class="ss-input" style="flex:1;min-width:0;height:27px;font-size:11px;" @bind="_wordQuery" @bind:event="oninput"
+                       placeholder="Поиск среди @totalWords слов..." />
+                <div style="display:inline-flex;padding:2px;border-radius:8px;background:var(--ss-pill);border:1px solid var(--ss-tint-border);flex-shrink:0;">
+                    @foreach (var filter in new[] { ("all", $"Все ({totalWords})"), ("user", $"Мои ({s.ExceptionWords.Count})"), ("auto", $"Авто ({s.LearnedExceptionWords.Count})") })
+                    {
+                        bool active = _wordFilter == filter.Item1;
+                        <button type="button" @onclick="@(() => _wordFilter = filter.Item1)"
+                                style="border:none;cursor:pointer;padding:2.5px 6px;border-radius:6px;font-size:10px;font-weight:600;background:@(active ? "var(--ss-pure)" : "transparent");color:@(active ? "var(--ss-text)" : "var(--ss-muted)");white-space:nowrap;">
+                            @filter.Item2
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div style="flex:1;min-height:0;border:1px solid var(--ss-tint-border);border-radius:12px;background:var(--ss-pure);display:flex;flex-direction:column;overflow:hidden;">
+                <div class="ss-scroll" style="flex:1;min-height:0;overflow-y:auto;padding:8px;display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;">
+                    @if (items.Count == 0)
+                    {
+                        <div style="width:100%;text-align:center;padding:24px 10px;font-size:11.5px;color:var(--ss-muted);">
+                            Ничего не найдено
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var item in items)
+                        {
+                            <span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px;font-size:11px;font-weight:500;background:@(item.IsAuto ? "var(--ss-plate)" : "var(--ss-cream)");color:@(item.IsAuto ? "var(--ss-primary)" : "var(--ss-text)");border:1px solid var(--ss-tint-border);">
+                                <span>@item.Word</span>
+                                @if (item.IsAuto)
+                                {
+                                    <span style="font-size:9px;font-weight:700;opacity:0.75;">А</span>
+                                }
+                                <button type="button" @onclick="@(() => RemoveWord(item.Word, item.IsAuto))"
+                                        style="border:none;background:transparent;padding:0;color:var(--ss-muted);cursor:pointer;font-size:12px;line-height:1;">×</button>
+                            </span>
+                        }
+                    }
+                </div>
+                <div style="padding:5.5px 10px;border-top:1px solid var(--ss-divider);background:var(--ss-soft-wash-alt);display:flex;align-items:center;justify-content:space-between;font-size:10.5px;color:var(--ss-muted);flex-shrink:0;">
+                    <span>Показано: @items.Count из @totalWords</span>
+                    <button type="button" @onclick="@(() => Dispatcher.Dispatch(new ClearLearnedWordsAction()))"
+                            style="border:none;background:transparent;color:var(--ss-primary);font-size:10.5px;font-weight:600;cursor:pointer;">
+                        Очистить «Авто» (@s.LearnedExceptionWords.Count)
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        var availableRunning = _runningApps
+            .Where(r => !s.ExceptionApps.Any(e => string.Equals(e, r.ProcessName, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        var filteredApps = s.ExceptionApps
+            .Where(a => string.IsNullOrWhiteSpace(_appQuery) || a.Contains(_appQuery.Trim(), StringComparison.OrdinalIgnoreCase))
+            .OrderBy(a => a, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        <div style="flex:1;min-height:0;padding:8px 14px 11px;display:flex;flex-direction:column;gap:7px;">
+            <!-- Running Windows Apps Dropdown -->
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                <select class="ss-input" style="flex:1;min-width:0;font-weight:500;" @bind="_selectedRunningProc">
+                    @if (availableRunning.Count == 0)
+                    {
+                        <option value="">Все открытые окна уже в списке</option>
+                    }
+                    else
+                    {
+                        @foreach (var app in availableRunning)
+                        {
+                            <option value="@app.ProcessName">@app.Title (@(app.ProcessName).exe)</option>
+                        }
+                    }
+                </select>
+                <button type="button" class="ss-btn-soft" style="width:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;" @onclick="RefreshRunningApps" title="Обновить список открытых программ">
+                    <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+                <button type="button" class="ss-btn-primary" style="white-space:nowrap;flex-shrink:0;" @onclick="AddSelectedRunningApp">+ В список</button>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <input class="ss-input" style="flex:1;min-width:0;height:27px;font-size:11px;" @bind="_appQuery" @bind:event="oninput"
+                       placeholder="Поиск среди @appsCount программ..." />
+                <button type="button" class="ss-btn-soft" style="height:27px;font-size:10.5px;white-space:nowrap;flex-shrink:0;"
+                        @onclick="@(() => _manualAppMode = !_manualAppMode)">
+                    Вручную
+                </button>
+            </div>
+
+            @if (_manualAppMode)
+            {
+                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <input class="ss-input" style="flex:1;min-width:0;height:27px;font-size:11px;" @bind="_manualAppInput" @bind:event="oninput"
+                           @onkeydown="HandleManualAppKeyDown" placeholder="Имя процесса (например: idea64)" />
+                    <button type="button" class="ss-btn-primary" style="height:27px;flex-shrink:0;" @onclick="AddManualApp">OK</button>
+                </div>
+            }
+
+            <div class="ss-scroll" style="flex:1;min-height:0;overflow-y:auto;padding:2px 0;border:1px solid var(--ss-tint-border);border-radius:12px;background:var(--ss-pure);">
+                @if (filteredApps.Count == 0)
+                {
+                    <div style="padding:24px 12px;text-align:center;font-size:11.5px;color:var(--ss-muted);">
+                        Список пуст
+                    </div>
+                }
+                else
+                {
+                    @for (int i = 0; i < filteredApps.Count; i++)
+                    {
+                        var proc = filteredApps[i];
+                        bool isTop = i > 0;
+                        <div style="padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;@(isTop ? "border-top:1px solid var(--ss-divider);" : "")">
+                            <div style="min-width:0;display:flex;align-items:center;gap:8px;">
+                                <span style="font-size:11.5px;font-weight:600;color:var(--ss-text);">@proc</span>
+                                <span class="ss-mono" style="font-size:10px;color:var(--ss-muted);">@(proc).exe</span>
+                            </div>
+                            <button type="button" @onclick="@(() => Dispatcher.Dispatch(new RemoveExceptionAppAction(proc)))"
+                                    title="Удалить" style="border:none;background:transparent;color:var(--ss-muted);cursor:pointer;font-size:13px;padding:1px 5px;">×</button>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div style="padding:6.5px 10px;border-radius:10px;border:1px solid var(--ss-tint-border);background:var(--ss-pure);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
+                <div style="font-size:11px;font-weight:500;color:var(--ss-text);">
+                    Автопауза в играх (<span class="ss-mono" style="font-size:10px;color:var(--ss-muted);">\Games\, Steam</span>)
+                </div>
+                <button type="button" class="ss-toggle @(s.AutoExcludeGamesAndIdes ? "on" : "off")"
+                        @onclick="@(() => Dispatcher.Dispatch(new UpdateSettingsAction(s with { AutoExcludeGamesAndIdes = !s.AutoExcludeGamesAndIdes })))">
+                    <span class="ss-toggle-knob"></span>
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public EventCallback OnBack { get; set; }
+
+    private string _tab = "words";
+    private string _newWord = string.Empty;
+    private string _wordQuery = string.Empty;
+    private string _wordFilter = "all";
+    private string _appQuery = string.Empty;
+    private bool _manualAppMode;
+    private string _manualAppInput = string.Empty;
+    private string _selectedRunningProc = string.Empty;
+    private List<RunningAppInfo> _runningApps = new();
+    private string? _statusMessage;
+
+    protected override void OnInitialized()
+    {
+        RefreshRunningApps();
+    }
+
+    private void SwitchTab(string tab)
+    {
+        _tab = tab;
+        if (tab == "apps")
+            RefreshRunningApps();
+    }
+
+    private void RefreshRunningApps()
+    {
+        _runningApps = ActiveWindowService.GetRunningDesktopApps();
+        var s = State.Value.Settings;
+        var first = _runningApps.FirstOrDefault(r =>
+            !s.ExceptionApps.Any(e => string.Equals(e, r.ProcessName, StringComparison.OrdinalIgnoreCase)));
+        _selectedRunningProc = first?.ProcessName ?? string.Empty;
+    }
+
+    private List<(string Word, bool IsAuto)> BuildFilteredWords(AppSettings s)
+    {
+        IEnumerable<(string Word, bool IsAuto)> all = Enumerable.Empty<(string, bool)>();
+
+        if (_wordFilter is "all" or "user")
+            all = all.Concat(s.ExceptionWords.Select(w => (w, false)));
+
+        if (_wordFilter is "all" or "auto")
+            all = all.Concat(s.LearnedExceptionWords.Select(w => (w, true)));
+
+        if (!string.IsNullOrWhiteSpace(_wordQuery))
+        {
+            var q = _wordQuery.Trim();
+            all = all.Where(x => x.Word.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        return all.OrderBy(x => x.Word, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private void AddWord()
+    {
+        if (!string.IsNullOrWhiteSpace(_newWord))
+        {
+            Dispatcher.Dispatch(new AddExceptionWordAction(_newWord));
+            _newWord = string.Empty;
+        }
+    }
+
+    private void HandleWordKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddWord();
+    }
+
+    private void RemoveWord(string word, bool isAuto)
+    {
+        if (isAuto)
+            Dispatcher.Dispatch(new RemoveLearnedWordAction(word));
+        else
+            Dispatcher.Dispatch(new RemoveExceptionWordAction(word));
+    }
+
+    private void AddSelectedRunningApp()
+    {
+        if (string.IsNullOrWhiteSpace(_selectedRunningProc))
+            return;
+
+        Dispatcher.Dispatch(new AddExceptionAppAction(_selectedRunningProc));
+        var s = State.Value.Settings;
+        var next = _runningApps.FirstOrDefault(r =>
+            !string.Equals(r.ProcessName, _selectedRunningProc, StringComparison.OrdinalIgnoreCase) &&
+            !s.ExceptionApps.Any(e => string.Equals(e, r.ProcessName, StringComparison.OrdinalIgnoreCase)));
+        _selectedRunningProc = next?.ProcessName ?? string.Empty;
+    }
+
+    private void AddManualApp()
+    {
+        if (!string.IsNullOrWhiteSpace(_manualAppInput))
+        {
+            Dispatcher.Dispatch(new AddExceptionAppAction(_manualAppInput));
+            _manualAppInput = string.Empty;
+        }
+    }
+
+    private void HandleManualAppKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") AddManualApp();
+    }
+
+    private async Task ExportConfig()
+    {
+        var path = await FileDialogs.ShowSaveConfigDialogAsync();
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        try
+        {
+            var json = SmartConfigSerializer.ExportJson(State.Value.Settings);
+            await File.WriteAllTextAsync(path, json);
+            _statusMessage = $"Сохранено: {Path.GetFileName(path)}";
+            Toasts.Show("SmartSwitcher", $"Профиль сохранён: {Path.GetFileName(path)}", false, "Готово");
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Ошибка: {ex.Message}";
+        }
+    }
+
+    private async Task ImportConfig()
+    {
+        var path = await FileDialogs.ShowOpenConfigDialogAsync();
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        try
+        {
+            var json = await File.ReadAllTextAsync(path);
+            if (SmartConfigSerializer.TryImportJson(json, State.Value.Settings, out var imported, out var err))
+            {
+                Dispatcher.Dispatch(new UpdateSettingsAction(imported));
+                _statusMessage = $"Импортировано: {Path.GetFileName(path)}";
+                Toasts.Show("SmartSwitcher", $"Профиль загружен: {Path.GetFileName(path)}", false, "Готово");
+                RefreshRunningApps();
+            }
+            else
+            {
+                _statusMessage = err ?? "Некорректный файл .ssconfig";
+            }
+        }
+        catch (Exception ex)
+        {
+            _statusMessage = $"Ошибка: {ex.Message}";
+        }
+    }
+}
