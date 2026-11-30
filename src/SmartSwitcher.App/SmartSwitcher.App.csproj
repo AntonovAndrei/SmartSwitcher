@@ -9,7 +9,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <LangVersion>latest</LangVersion>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
@@ -23,7 +22,6 @@
 
   <ItemGroup>
     <PackageReference Include="Photino.Blazor" Version="4.0.13" />
-    <PackageReference Include="MudBlazor" Version="8.15.0" />
     <PackageReference Include="Fluxor.Blazor.Web" Version="6.11.0" />
   </ItemGroup>
 

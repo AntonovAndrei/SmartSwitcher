@@ -14,6 +14,13 @@ html, body {
     font-family: 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
+.ss-root button,
+.ss-root input,
+.ss-root select {
+    font-family: inherit;
+    margin: 0;
+}
+
 .ss-mono {
     font-family: 'Cascadia Code', 'JetBrains Mono', 'Consolas', monospace !important;
 }
@@ -268,3 +275,88 @@ select.ss-input {
 .ss-pal-card:hover {
     transform: translateY(-1px);
 }
+
+.ss-subpage {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, var(--ss-soft-wash-alt) 0%, var(--ss-cream) 28%, var(--ss-cream) 100%);
+}
+
+.ss-subpage-header {
+    padding: 12px 16px 10px;
+    border-bottom: 1px solid var(--ss-divider);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ss-back-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--ss-tint-border);
+    background: var(--ss-pure);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--ss-text);
+}
+
+.ss-section-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ss-muted);
+    padding: 0 4px 5px;
+}
+
+.ss-card {
+    border: 1px solid var(--ss-tint-border);
+    border-radius: 12px;
+    background: var(--ss-pure);
+    overflow: hidden;
+}
+
+.ss-card-row {
+    padding: 8px 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.ss-card-row + .ss-card-row {
+    border-top: 1px solid var(--ss-divider);
+}
+
+.ss-segmented {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: var(--ss-pill);
+    border: 1px solid var(--ss-tint-border);
+}
+
+.ss-seg-btn {
+    border: none;
+    cursor: pointer;
+    padding: 3.5px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    background: transparent;
+    color: var(--ss-muted);
+    white-space: nowrap;
+}
+
+.ss-seg-btn.active {
+    background: var(--ss-pure);
+    color: var(--ss-text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+

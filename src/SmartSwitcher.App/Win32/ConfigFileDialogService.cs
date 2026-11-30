@@ -1,10 +1,61 @@
+using System.IO;
 using System.Windows.Forms;
+using SmartSwitcher.Core.Models;
+using SmartSwitcher.Core.Services;
 
 namespace SmartSwitcher.App.Win32;
 
+public sealed record ConfigTransferResult(
+    bool Success,
+    bool Cancelled,
+    string? StatusMessage,
+    AppSettings? ImportedSettings = null);
+
 public sealed class ConfigFileDialogService
 {
-    public Task<string?> ShowSaveConfigDialogAsync(string defaultFileName = "smartswitcher-profile.ssconfig") =>
+    public async Task<ConfigTransferResult> ExportProfileAsync(AppSettings settings)
+    {
+        var path = await ShowSaveConfigDialogAsync();
+        if (string.IsNullOrWhiteSpace(path))
+            return new ConfigTransferResult(false, Cancelled: true, null);
+
+        try
+        {
+            var json = SmartConfigSerializer.ExportJson(settings);
+            await File.WriteAllTextAsync(path, json);
+            var fileName = Path.GetFileName(path);
+            return new ConfigTransferResult(true, Cancelled: false, $"Сохранено: {fileName}");
+        }
+        catch (Exception ex)
+        {
+            return new ConfigTransferResult(false, Cancelled: false, $"Ошибка: {ex.Message}");
+        }
+    }
+
+    public async Task<ConfigTransferResult> ImportProfileAsync(AppSettings currentSettings)
+    {
+        var path = await ShowOpenConfigDialogAsync();
+        if (string.IsNullOrWhiteSpace(path))
+            return new ConfigTransferResult(false, Cancelled: true, null);
+
+        try
+        {
+            var json = await File.ReadAllTextAsync(path);
+            if (SmartConfigSerializer.TryImportJson(json, currentSettings, out var imported, out var err) && imported is not null)
+            {
+                var fileName = Path.GetFileName(path);
+                return new ConfigTransferResult(true, Cancelled: false, $"Импортировано: {fileName}", imported);
+            }
+
+            return new ConfigTransferResult(false, Cancelled: false, err ?? "Некорректный файл .ssconfig");
+        }
+        catch (Exception ex)
+        {
+            return new ConfigTransferResult(false, Cancelled: false, $"Ошибка: {ex.Message}");
+        }
+    }
+
+    private Task<string?> ShowSaveConfigDialogAsync(string defaultFileName = "smartswitcher-profile.ssconfig") =>
         RunStaDialogAsync(() =>
         {
             using var dlg = new SaveFileDialog
@@ -18,7 +69,7 @@ public sealed class ConfigFileDialogService
             return dlg.ShowDialog() == DialogResult.OK ? dlg.FileName : null;
         });
 
-    public Task<string?> ShowOpenConfigDialogAsync() =>
+    private Task<string?> ShowOpenConfigDialogAsync() =>
         RunStaDialogAsync(() =>
         {
             using var dlg = new OpenFileDialog

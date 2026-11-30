@@ -6,28 +6,18 @@
     string[] hotkeys = ["Alt+Pause", "Ctrl+Shift+U", "Win+Alt+C"];
 }
 
-<div style="height:100%;display:flex;flex-direction:column;background:linear-gradient(180deg, var(--ss-soft-wash-alt) 0%, var(--ss-cream) 28%, var(--ss-cream) 100%);">
-    <div style="padding:12px 16px 10px;border-bottom:1px solid var(--ss-divider);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;">
-        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-            <button type="button" @onclick="OnBack" title="Назад"
-                    style="width:28px;height:28px;border-radius:8px;border:1px solid var(--ss-tint-border);background:var(--ss-pure);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ss-text);">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <div style="min-width:0;">
-                <div style="font-size:13.5px;font-weight:700;color:var(--ss-text);line-height:1.15;">Клавиши и регистр</div>
-                <div style="font-size:10.5px;color:var(--ss-muted);margin-top:1px;">Shift-комбинации и умный CapsLock</div>
-            </div>
-        </div>
-        <span class="ss-chip-meta ss-mono">РУ ↔ EN</span>
-    </div>
+<div class="ss-subpage">
+    <SubscreenHeader Title="Клавиши и регистр" Subtitle="Shift-комбинации и умный CapsLock" OnBack="OnBack">
+        <RightContent>
+            <span class="ss-chip-meta ss-mono">РУ ↔ EN</span>
+        </RightContent>
+    </SubscreenHeader>
 
     <div class="ss-scroll" style="flex:1;min-height:0;overflow-y:auto;padding:11px 14px 12px;display:block;">
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ss-muted);padding:0 4px 5px;">
-            Комбинации клавиш
-        </div>
+        <div class="ss-section-label">Комбинации клавиш</div>
 
-        <div style="border:1px solid var(--ss-tint-border);border-radius:12px;background:var(--ss-pure);overflow:hidden;margin-bottom:10px;">
-            <div style="padding:7.5px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div class="ss-card" style="margin-bottom:10px;">
+            <div class="ss-card-row">
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                     <span class="ss-kbd" style="min-width:56px;">Shift</span>
                     <div style="min-width:0;">
@@ -41,7 +31,7 @@
                 </button>
             </div>
 
-            <div style="padding:7.5px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--ss-divider);">
+            <div class="ss-card-row">
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                     <span class="ss-kbd" style="min-width:56px;">2× Shift</span>
                     <div style="min-width:0;">
@@ -55,7 +45,7 @@
                 </button>
             </div>
 
-            <div style="padding:7.5px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--ss-divider);">
+            <div class="ss-card-row">
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                     <span class="ss-kbd" style="min-width:56px;">L + R</span>
                     <div style="min-width:0;">
@@ -69,7 +59,7 @@
                 </button>
             </div>
 
-            <div style="padding:7.5px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--ss-divider);">
+            <div class="ss-card-row">
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                     <span class="ss-kbd" style="min-width:56px;">Pause</span>
                     <div style="min-width:0;">
@@ -84,12 +74,10 @@
             </div>
         </div>
 
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--ss-muted);padding:0 4px 5px;">
-            Умный регистр и CapsLock
-        </div>
+        <div class="ss-section-label">Умный регистр и CapsLock</div>
 
-        <div style="border:1px solid var(--ss-tint-border);border-radius:12px;background:var(--ss-pure);overflow:hidden;">
-            <div style="padding:7px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--ss-divider);">
+        <div class="ss-card">
+            <div class="ss-card-row">
                 <div style="min-width:0;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <span style="font-size:11.5px;font-weight:600;color:var(--ss-text);">Переключение без пробела</span>
@@ -103,7 +91,7 @@
                 </button>
             </div>
 
-            <div style="padding:7px 11px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid var(--ss-divider);">
+            <div class="ss-card-row">
                 <div style="min-width:0;">
                     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                         <span style="font-size:11.5px;font-weight:600;color:var(--ss-text);">Автоисправление CapsLock</span>
@@ -117,7 +105,7 @@
                 </button>
             </div>
 
-            <div style="padding:8px 11px;display:flex;flex-direction:column;gap:7px;">
+            <div class="ss-card-row" style="flex-direction:column;align-items:stretch;gap:7px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
                     <div style="min-width:0;">
                         <div style="font-size:11.5px;font-weight:600;color:var(--ss-text);">Смена регистра выделения</div>

@@ -39,7 +39,7 @@ public sealed class AtelierToastService : IDisposable
     private Thread? _uiThread;
     private SynchronizationContext? _syncContext;
     private readonly ManualResetEventSlim _ready = new(false);
-    private AtelierToastForm? _form;
+    private LayeredOverlayForm? _form;
     private System.Windows.Forms.Timer? _animTimer;
     private System.Windows.Forms.Timer? _holdTimer;
 
@@ -64,8 +64,7 @@ public sealed class AtelierToastService : IDisposable
             try
             {
                 Application.EnableVisualStyles();
-                _form = new AtelierToastForm();
-                _form.Size = new Size(CanvasWidth, CanvasHeight);
+                _form = new LayeredOverlayForm(new Size(CanvasWidth, CanvasHeight));
                 var _ = _form.Handle;
                 _syncContext = new WindowsFormsSynchronizationContext();
 
@@ -387,33 +386,5 @@ public sealed class AtelierToastService : IDisposable
             HideImmediateOnUi();
             Application.ExitThread();
         }, null);
-    }
-
-    private sealed class AtelierToastForm : Form
-    {
-        public AtelierToastForm()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            TopMost = true;
-            StartPosition = FormStartPosition.Manual;
-            Size = new Size(CanvasWidth, CanvasHeight);
-        }
-
-        protected override bool ShowWithoutActivation => true;
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= NativeMethods.WS_EX_LAYERED
-                              | NativeMethods.WS_EX_NOACTIVATE
-                              | NativeMethods.WS_EX_TOOLWINDOW
-                              | NativeMethods.WS_EX_TRANSPARENT
-                              | NativeMethods.WS_EX_TOPMOST;
-                return cp;
-            }
-        }
     }
 }

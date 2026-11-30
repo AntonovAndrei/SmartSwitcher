@@ -398,7 +398,7 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
             ruWrongTotal++;
             var engineWrong = new SwitcherEngine(_settings, _dict);
             var typedInEn = LayoutMapper.ConvertRuToEn(phrase);
-            var actualWrong = SimulateRealTyping(engineWrong, typedInEn, KeyboardLayout.English, autoSwitchSystemLayout: true);
+            var actualWrong = TypingSimulator.Type(engineWrong, typedInEn, KeyboardLayout.English, autoSwitchSystemLayout: true);
             if (NormalizeYo(actualWrong) == NormalizeYo(phrase))
                 ruWrongPass++;
             else
@@ -407,7 +407,7 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
             // Typed in right layout (RU) -> preserve all words (ignoring Ё-ficator е->ё enhancement)
             ruRightTotal++;
             var engineRight = new SwitcherEngine(_settings, _dict);
-            var actualRight = SimulateRealTyping(engineRight, phrase, KeyboardLayout.Russian, autoSwitchSystemLayout: true);
+            var actualRight = TypingSimulator.Type(engineRight, phrase, KeyboardLayout.Russian, autoSwitchSystemLayout: true);
             if (NormalizeYo(actualRight) == NormalizeYo(phrase))
                 ruRightPass++;
             else
@@ -424,7 +424,7 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
             enWrongTotal++;
             var engineWrong = new SwitcherEngine(_settings, _dict);
             var typedInRu = LayoutMapper.ConvertEnToRu(phrase);
-            var actualWrong = SimulateRealTyping(engineWrong, typedInRu, KeyboardLayout.Russian, autoSwitchSystemLayout: true);
+            var actualWrong = TypingSimulator.Type(engineWrong, typedInRu, KeyboardLayout.Russian, autoSwitchSystemLayout: true);
             if (actualWrong == phrase)
                 enWrongPass++;
             else
@@ -433,7 +433,7 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
             // Typed in right layout (EN)
             enRightTotal++;
             var engineRight = new SwitcherEngine(_settings, _dict);
-            var actualRight = SimulateRealTyping(engineRight, phrase, KeyboardLayout.English, autoSwitchSystemLayout: true);
+            var actualRight = TypingSimulator.Type(engineRight, phrase, KeyboardLayout.English, autoSwitchSystemLayout: true);
             if (actualRight == phrase)
                 enRightPass++;
             else
@@ -490,43 +490,5 @@ public sealed class CorpusBenchmarkTests : IClassFixture<DictionaryFixture>
 
         Assert.True(fpRu.Count == 0, $"Mid-word RU false positives ({fpRu.Count}): {string.Join(", ", fpRu.Take(20))}");
         Assert.True(fpEn.Count == 0, $"Mid-word EN false positives ({fpEn.Count}): {string.Join(", ", fpEn.Take(20))}");
-    }
-
-    private static string SimulateRealTyping(
-        SwitcherEngine engine,
-        string physicalKeysTypedInStartLayout,
-        KeyboardLayout startLayout,
-        bool autoSwitchSystemLayout)
-    {
-        var buffer = new List<char>();
-        var layout = startLayout;
-
-        foreach (char rawChar in physicalKeysTypedInStartLayout)
-        {
-            char typedChar = rawChar;
-            if (autoSwitchSystemLayout && layout != startLayout)
-                typedChar = LayoutMapper.Convert(rawChar.ToString(), startLayout, layout)[0];
-
-            var cmd = engine.OnCharacterTyped(typedChar, layout, isExcludedContext: false);
-            if (cmd is not null)
-            {
-                if (!cmd.SuppressTriggerKey)
-                    buffer.Add(typedChar);
-
-                int remove = Math.Min(cmd.BackspaceCount, buffer.Count);
-                buffer.RemoveRange(buffer.Count - remove, remove);
-
-                if (cmd.SwitchSystemLayout && autoSwitchSystemLayout)
-                    layout = cmd.ToLayout;
-
-                buffer.AddRange(cmd.ReplacementText);
-            }
-            else
-            {
-                buffer.Add(typedChar);
-            }
-        }
-
-        return new string(buffer.ToArray());
     }
 }

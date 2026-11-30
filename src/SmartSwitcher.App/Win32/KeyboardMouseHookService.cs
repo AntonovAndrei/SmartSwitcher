@@ -65,7 +65,6 @@ public sealed class KeyboardMouseHookService : IDisposable
     private DateTime _lastNonShiftModifierUtc = DateTime.MinValue;
     private KeyboardLayout _layoutBeforeFirstTap = KeyboardLayout.Unknown;
 
-    public event Action<SwitchEvent>? OnSwitchEvent;
     public event Action<KeyboardLayout, string, bool, string>? OnContextChanged;
     public event Action<IntPtr, KeyboardLayout, bool, CaretActivityKind>? OnCaretActivity;
     public event Action<bool>? OnPauseChanged;
@@ -333,7 +332,6 @@ public sealed class KeyboardMouseHookService : IDisposable
 
         if (cmd is not null)
         {
-            _isInjecting = true;
             EnqueueCommand(cmd, hwnd, procName, skipInitialDelay: cmd.SuppressTriggerKey);
             if (cmd.SuppressTriggerKey)
                 return (IntPtr)1;
@@ -373,16 +371,6 @@ public sealed class KeyboardMouseHookService : IDisposable
                 bool paused = _engine.TogglePause();
                 _soundService.Play(SwitchActionType.PauseToggled, settings.SoundEnabled, settings.SoundPreset);
                 OnPauseChanged?.Invoke(paused);
-
-                var (_, procName, layout) = _windowService.GetForegroundContext();
-                OnSwitchEvent?.Invoke(new SwitchEvent(
-                    DateTime.Now,
-                    SwitchActionType.PauseToggled,
-                    paused ? "Активен" : "Пауза",
-                    paused ? "Пауза" : "Активен",
-                    layout,
-                    layout,
-                    procName));
             }
         }
         else if (isKeyUp)
@@ -432,24 +420,12 @@ public sealed class KeyboardMouseHookService : IDisposable
                 if (settings.SingleShiftEnabled && layout != KeyboardLayout.Unknown)
                 {
                     var target = layout == KeyboardLayout.Russian ? KeyboardLayout.English : KeyboardLayout.Russian;
-                    _workQueue.TryAdd(new QueuedWork(() =>
+                    EnqueueInjection(() =>
                     {
-                        _isInjecting = true;
-                        try
-                        {
-                            _injector.SwitchWindowLayout(hwnd, target);
-                            var actual = ActiveWindowService.GetWindowLayout(hwnd);
-                            _soundService.Play(SwitchActionType.ManualSwitch, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
-                            OnContextChanged?.Invoke(actual, procName, false, string.Empty);
-                            OnCaretActivity?.Invoke(hwnd, actual, false, CaretActivityKind.LayoutChanged);
-                        }
-                        finally
-                        {
-                            _lastInjectionEndUtc = DateTime.UtcNow;
-                            _isInjecting = false;
-                            ReplayDeferredKeys();
-                        }
-                    }));
+                        _injector.SwitchWindowLayout(hwnd, target);
+                        _soundService.Play(SwitchActionType.ManualSwitch, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
+                        NotifyLayoutUpdated(hwnd, procName);
+                    });
                 }
             }
         }
@@ -521,68 +497,32 @@ public sealed class KeyboardMouseHookService : IDisposable
         var (hwnd, procName, currentLayout) = _windowService.GetForegroundContext();
         var effectiveLayout = originalLayout != KeyboardLayout.Unknown ? originalLayout : currentLayout;
 
-        _workQueue.TryAdd(new QueuedWork(() =>
+        EnqueueInjection(() =>
         {
-            _isInjecting = true;
-            try
+            // 1. Try converting selected text first (clipboard-preserving)
+            var sel = _injector.TryConvertSelection(hwnd);
+            if (sel is not null)
             {
-                // 1. Try converting selected text first (clipboard-preserving)
-                var sel = _injector.TryConvertSelection(hwnd);
-                if (sel is not null)
-                {
-                    _soundService.Play(SwitchActionType.SelectionConvert, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
-                    OnSwitchEvent?.Invoke(new SwitchEvent(
-                        DateTime.Now,
-                        SwitchActionType.SelectionConvert,
-                        Truncate(sel.Value.Original, 36),
-                        Truncate(sel.Value.Converted, 36),
-                        sel.Value.From,
-                        sel.Value.To,
-                        procName,
-                        SecondsSaved: 3.5));
-                    return;
-                }
-
-                // 2. Otherwise undo recent auto-switch OR convert last word
-                var cmd = _engine.OnManualConvertOrUndo(effectiveLayout, preferUndo: true);
-                if (cmd is not null)
-                {
-                    _injector.ExecuteCommand(cmd, hwnd);
-                    _soundService.Play(cmd.ActionType, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
-                    var saved = cmd.ActionType == SwitchActionType.Undo ? 0.0 : 3.5;
-                    OnSwitchEvent?.Invoke(new SwitchEvent(
-                        DateTime.Now,
-                        cmd.ActionType,
-                        cmd.OriginalWord,
-                        cmd.ReplacementText.TrimEnd(),
-                        cmd.FromLayout,
-                        cmd.ToLayout,
-                        procName,
-                        SecondsSaved: saved));
-
-                    if (cmd.SwitchSystemLayout)
-                    {
-                        var actualLayout = ActiveWindowService.GetWindowLayout(hwnd);
-                        OnContextChanged?.Invoke(actualLayout, procName, false, string.Empty);
-                        OnCaretActivity?.Invoke(hwnd, actualLayout, false, CaretActivityKind.LayoutChanged);
-                    }
-                }
-                else if (_engine.Settings.SingleShiftEnabled)
-                {
-                    // Neither selection nor recent word -> restore layout toggled by tap #1
-                    _injector.SwitchWindowLayout(hwnd, effectiveLayout);
-                    var actualLayout = ActiveWindowService.GetWindowLayout(hwnd);
-                    OnContextChanged?.Invoke(actualLayout, procName, false, string.Empty);
-                    OnCaretActivity?.Invoke(hwnd, actualLayout, false, CaretActivityKind.LayoutChanged);
-                }
+                _soundService.Play(SwitchActionType.SelectionConvert, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
+                return;
             }
-            finally
+
+            // 2. Otherwise undo recent auto-switch OR convert last word
+            var cmd = _engine.OnManualConvertOrUndo(effectiveLayout, preferUndo: true);
+            if (cmd is not null)
             {
-                _lastInjectionEndUtc = DateTime.UtcNow;
-                _isInjecting = false;
-                ReplayDeferredKeys();
+                _injector.ExecuteCommand(cmd, hwnd);
+                _soundService.Play(cmd.ActionType, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
+                if (cmd.SwitchSystemLayout)
+                    NotifyLayoutUpdated(hwnd, procName);
             }
-        }));
+            else if (_engine.Settings.SingleShiftEnabled)
+            {
+                // Neither selection nor recent word -> restore layout toggled by tap #1
+                _injector.SwitchWindowLayout(hwnd, effectiveLayout);
+                NotifyLayoutUpdated(hwnd, procName);
+            }
+        });
     }
 
     private bool IsSelectionCaseHotkeyPressed(int vk, bool ctrl, bool alt, bool win, bool shift)
@@ -601,36 +541,15 @@ public sealed class KeyboardMouseHookService : IDisposable
 
     private void TriggerSelectionCaseCycle()
     {
-        var (hwnd, procName, layout) = _windowService.GetForegroundContext();
+        var (_, _, _) = _windowService.GetForegroundContext();
         _engine.ResetBuffer();
 
-        _workQueue.TryAdd(new QueuedWork(() =>
+        EnqueueInjection(() =>
         {
-            _isInjecting = true;
-            try
-            {
-                var res = _injector.TryCycleSelectionCase(hwnd);
-                if (res is not null)
-                {
-                    _soundService.Play(SwitchActionType.CaseConvert, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
-                    OnSwitchEvent?.Invoke(new SwitchEvent(
-                        DateTime.Now,
-                        SwitchActionType.CaseConvert,
-                        Truncate(res.Value.Original, 36),
-                        Truncate(res.Value.Converted, 36),
-                        layout,
-                        layout,
-                        procName,
-                        SecondsSaved: 2.5));
-                }
-            }
-            finally
-            {
-                _lastInjectionEndUtc = DateTime.UtcNow;
-                _isInjecting = false;
-                ReplayDeferredKeys();
-            }
-        }));
+            var res = _injector.TryCycleSelectionCase();
+            if (res is not null)
+                _soundService.Play(SwitchActionType.CaseConvert, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
+        });
     }
 
     private void TriggerManualOrUndo(bool preferUndo)
@@ -638,49 +557,30 @@ public sealed class KeyboardMouseHookService : IDisposable
         var (hwnd, procName, layout) = _windowService.GetForegroundContext();
         var cmd = _engine.OnManualConvertOrUndo(layout, preferUndo);
         if (cmd is not null)
-        {
-            _isInjecting = true;
             EnqueueCommand(cmd, hwnd, procName, skipInitialDelay: false);
-        }
     }
 
-    private void EnqueueCommand(EngineCommand cmd, IntPtr hwnd, string procName, bool skipInitialDelay)
-    {
-        _workQueue.TryAdd(new QueuedWork(() =>
+    private void EnqueueCommand(EngineCommand cmd, IntPtr hwnd, string procName, bool skipInitialDelay) =>
+        EnqueueInjection(() =>
         {
-            _isInjecting = true;
+            if (!skipInitialDelay)
+                Thread.Sleep(15);
+
+            _injector.ExecuteCommand(cmd, hwnd);
+            _soundService.Play(cmd.ActionType, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
+
+            if (cmd.SwitchSystemLayout)
+                NotifyLayoutUpdated(hwnd, procName);
+        });
+
+    private void EnqueueInjection(Action work)
+    {
+        _isInjecting = true;
+        bool queued = _workQueue.TryAdd(new QueuedWork(() =>
+        {
             try
             {
-                if (!skipInitialDelay)
-                    Thread.Sleep(15);
-
-                _injector.ExecuteCommand(cmd, hwnd);
-                _soundService.Play(cmd.ActionType, _engine.Settings.SoundEnabled, _engine.Settings.SoundPreset);
-
-                double saved = cmd.ActionType switch
-                {
-                    SwitchActionType.AutoSwitch or SwitchActionType.PasswordEnForce or SwitchActionType.ManualSwitch => 3.5,
-                    SwitchActionType.SmartTrick or SwitchActionType.TypoFix or SwitchActionType.YoFix
-                        or SwitchActionType.CapsLockFix or SwitchActionType.CaseConvert => 2.0,
-                    _ => 0.0
-                };
-
-                OnSwitchEvent?.Invoke(new SwitchEvent(
-                    DateTime.Now,
-                    cmd.ActionType,
-                    cmd.OriginalWord,
-                    cmd.ReplacementText.TrimEnd(),
-                    cmd.FromLayout,
-                    cmd.ToLayout,
-                    procName,
-                    SecondsSaved: saved));
-
-                if (cmd.SwitchSystemLayout)
-                {
-                    var actualLayout = ActiveWindowService.GetWindowLayout(hwnd);
-                    OnContextChanged?.Invoke(actualLayout, procName, false, string.Empty);
-                    OnCaretActivity?.Invoke(hwnd, actualLayout, false, CaretActivityKind.LayoutChanged);
-                }
+                work();
             }
             finally
             {
@@ -689,6 +589,16 @@ public sealed class KeyboardMouseHookService : IDisposable
                 ReplayDeferredKeys();
             }
         }));
+
+        if (!queued)
+            _isInjecting = false;
+    }
+
+    private void NotifyLayoutUpdated(IntPtr hwnd, string procName)
+    {
+        var actualLayout = ActiveWindowService.GetWindowLayout(hwnd);
+        OnContextChanged?.Invoke(actualLayout, procName, false, string.Empty);
+        OnCaretActivity?.Invoke(hwnd, actualLayout, false, CaretActivityKind.LayoutChanged);
     }
 
     private void ReplayDeferredKeys()
@@ -733,18 +643,7 @@ public sealed class KeyboardMouseHookService : IDisposable
         if (shift) keyState[NativeMethods.VK_SHIFT] = 0x80;
         if (caps) keyState[NativeMethods.VK_CAPITAL] = 0x01;
 
-        var threadId = NativeMethods.GetWindowThreadProcessId(hwnd, out _);
-        uint layoutThreadId = threadId;
-        var guiInfo = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
-        if (NativeMethods.GetGUIThreadInfo(threadId, ref guiInfo) && guiInfo.hwndFocus != IntPtr.Zero)
-        {
-            var focusThreadId = NativeMethods.GetWindowThreadProcessId(guiInfo.hwndFocus, out _);
-            if (focusThreadId != 0) layoutThreadId = focusThreadId;
-        }
-
-        var hkl = NativeMethods.GetKeyboardLayout(layoutThreadId);
-        if (hkl == IntPtr.Zero) hkl = NativeMethods.GetKeyboardLayout(threadId);
-
+        var hkl = ActiveWindowService.GetWindowKeyboardLayoutHandle(hwnd);
         var sb = new StringBuilder(4);
         int rc = NativeMethods.ToUnicodeEx(vkCode, scanCode, keyState, sb, sb.Capacity, 0x04, hkl);
         if (rc == 1 && sb.Length > 0)
@@ -758,9 +657,6 @@ public sealed class KeyboardMouseHookService : IDisposable
             or NativeMethods.VK_CONTROL or NativeMethods.VK_LCONTROL or NativeMethods.VK_RCONTROL
             or NativeMethods.VK_MENU or NativeMethods.VK_LMENU or NativeMethods.VK_RMENU
             or NativeMethods.VK_LWIN or NativeMethods.VK_RWIN or NativeMethods.VK_CAPITAL;
-
-    private static string Truncate(string s, int maxLen) =>
-        s.Length <= maxLen ? s : s[..maxLen] + "…";
 
     public void Dispose()
     {

@@ -47,7 +47,6 @@ public sealed class SwitcherRuntimeBridge : IDisposable
         if (_backgroundAttached) return;
         _backgroundAttached = true;
 
-        _hookService.OnSwitchEvent += HandleSwitchEvent;
         _hookService.OnContextChanged += HandleContextChanged;
         _hookService.OnCaretActivity += HandleCaretActivity;
         _hookService.OnPauseChanged += HandlePauseChanged;
@@ -67,9 +66,6 @@ public sealed class SwitcherRuntimeBridge : IDisposable
 
     public void NotifyUiReady() => OnUiReady?.Invoke();
 
-    private void HandleSwitchEvent(SwitchEvent ev) =>
-        DispatchSafe(new RecordSwitchEventAction(ev));
-
     private void HandleContextChanged(KeyboardLayout layout, string procName, bool excluded, string reason)
     {
         _trayService.UpdateState(layout, _engine.IsPaused, _engine.Settings);
@@ -79,14 +75,23 @@ public sealed class SwitcherRuntimeBridge : IDisposable
     private void HandleCaretActivity(IntPtr hwnd, KeyboardLayout layout, bool excluded, CaretActivityKind kind) =>
         _caretBadge.NotifyActivity(hwnd, layout, _engine.IsPaused, excluded, kind);
 
-    private void HandlePauseChanged(bool paused)
+    private void HandlePauseChanged(bool paused) =>
+        ApplyPauseState(paused, paused ? "Автопереключение приостановлено (LShift + RShift)" : "Автопереключение возобновлено");
+
+    private void HandleTrayTogglePause()
+    {
+        bool paused = _engine.TogglePause();
+        ApplyPauseState(paused, paused ? "Автопереключение приостановлено" : "Автопереключение возобновлено");
+    }
+
+    private void ApplyPauseState(bool paused, string notificationText)
     {
         _trayService.UpdateState(KeyboardLayout.Unknown, paused, _engine.Settings);
         if (paused) _caretBadge.Hide();
 
         _trayService.ShowNotification(
             "SmartSwitcher",
-            paused ? "Автопереключение приостановлено (LShift + RShift)" : "Автопереключение возобновлено",
+            notificationText,
             paused ? ToolTipIcon.Warning : ToolTipIcon.Info);
         DispatchSafe(new SetPausedAction(paused));
     }
@@ -107,19 +112,6 @@ public sealed class SwitcherRuntimeBridge : IDisposable
             _engine.UpdateSettings(updated);
             _settingsStore.Save(updated);
         }
-    }
-
-    private void HandleTrayTogglePause()
-    {
-        bool paused = _engine.TogglePause();
-        _trayService.UpdateState(KeyboardLayout.Unknown, paused, _engine.Settings);
-        if (paused) _caretBadge.Hide();
-
-        _trayService.ShowNotification(
-            "SmartSwitcher",
-            paused ? "Автопереключение приостановлено" : "Автопереключение возобновлено",
-            paused ? ToolTipIcon.Warning : ToolTipIcon.Info);
-        DispatchSafe(new SetPausedAction(paused));
     }
 
     private void HandleTrayQuickToggle(string key, bool value)
@@ -166,7 +158,6 @@ public sealed class SwitcherRuntimeBridge : IDisposable
     {
         if (!_backgroundAttached) return;
         _backgroundAttached = false;
-        _hookService.OnSwitchEvent -= HandleSwitchEvent;
         _hookService.OnContextChanged -= HandleContextChanged;
         _hookService.OnCaretActivity -= HandleCaretActivity;
         _hookService.OnPauseChanged -= HandlePauseChanged;

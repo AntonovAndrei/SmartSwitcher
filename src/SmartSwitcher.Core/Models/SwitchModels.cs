@@ -28,14 +28,3 @@ public enum SoundPreset
     Typewriter = 1,
     Drop = 2
 }
-
-public sealed record SwitchEvent(
-    DateTime Timestamp,
-    SwitchActionType ActionType,
-    string OriginalText,
-    string ConvertedText,
-    KeyboardLayout FromLayout,
-    KeyboardLayout ToLayout,
-    string ProcessName,
-    double SecondsSaved = 0
-);

@@ -32,72 +32,30 @@ public static class SwitcherReducers
         };
 
     [ReducerMethod]
-    public static SwitcherState ReduceRecordEvent(SwitcherState state, RecordSwitchEventAction action)
-    {
-        var updatedList = new List<SwitchEvent>(Math.Min(state.RecentEvents.Count + 1, 100))
-        {
-            action.Event
-        };
-        updatedList.AddRange(state.RecentEvents.Take(99));
-
-        return state with
-        {
-            RecentEvents = updatedList,
-            TotalAutoSwitches = state.TotalAutoSwitches + (action.Event.ActionType == SwitchActionType.AutoSwitch ? 1 : 0),
-            TotalManualSwitches = state.TotalManualSwitches + (action.Event.ActionType is SwitchActionType.ManualSwitch or SwitchActionType.SelectionConvert ? 1 : 0),
-            TotalTypoFixes = state.TotalTypoFixes + (action.Event.ActionType == SwitchActionType.TypoFix ? 1 : 0),
-            TotalTricksFixes = state.TotalTricksFixes + (action.Event.ActionType == SwitchActionType.SmartTrick ? 1 : 0),
-            TotalYoFixes = state.TotalYoFixes + (action.Event.ActionType == SwitchActionType.YoFix ? 1 : 0),
-            TotalPasswordFixes = state.TotalPasswordFixes + (action.Event.ActionType == SwitchActionType.PasswordEnForce ? 1 : 0),
-            TotalUndos = state.TotalUndos + (action.Event.ActionType == SwitchActionType.Undo ? 1 : 0),
-            TotalSecondsSaved = Math.Max(0, state.TotalSecondsSaved + action.Event.SecondsSaved)
-        };
-    }
-
-    [ReducerMethod]
     public static SwitcherState ReduceAddExceptionWord(SwitcherState state, AddExceptionWordAction action)
     {
-        var trimmed = action.Word.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(trimmed) ||
-            state.Settings.ExceptionWords.Any(w => string.Equals(w, trimmed, StringComparison.OrdinalIgnoreCase)))
-            return state;
-
-        var list = new List<string>(state.Settings.ExceptionWords) { trimmed };
-        list.Sort(StringComparer.OrdinalIgnoreCase);
-        return state with { Settings = state.Settings with { ExceptionWords = list } };
+        var updated = AddUniqueSorted(state.Settings.ExceptionWords, action.Word.Trim().ToLowerInvariant());
+        return updated is null ? state : state with { Settings = state.Settings with { ExceptionWords = updated } };
     }
 
     [ReducerMethod]
-    public static SwitcherState ReduceRemoveExceptionWord(SwitcherState state, RemoveExceptionWordAction action)
-    {
-        var list = state.Settings.ExceptionWords
-            .Where(w => !string.Equals(w, action.Word, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return state with { Settings = state.Settings with { ExceptionWords = list } };
-    }
+    public static SwitcherState ReduceRemoveExceptionWord(SwitcherState state, RemoveExceptionWordAction action) =>
+        state with { Settings = state.Settings with { ExceptionWords = RemoveIgnoreCase(state.Settings.ExceptionWords, action.Word) } };
 
     [ReducerMethod]
     public static SwitcherState ReduceAddLearnedWord(SwitcherState state, AddLearnedWordAction action)
     {
         var trimmed = action.Word.Trim().ToLowerInvariant();
-        if (string.IsNullOrEmpty(trimmed) ||
-            state.Settings.LearnedExceptionWords.Any(w => string.Equals(w, trimmed, StringComparison.OrdinalIgnoreCase)) ||
-            state.Settings.ExceptionWords.Any(w => string.Equals(w, trimmed, StringComparison.OrdinalIgnoreCase)))
+        if (state.Settings.ExceptionWords.Any(w => string.Equals(w, trimmed, StringComparison.OrdinalIgnoreCase)))
             return state;
 
-        var list = new List<string>(state.Settings.LearnedExceptionWords) { trimmed };
-        list.Sort(StringComparer.OrdinalIgnoreCase);
-        return state with { Settings = state.Settings with { LearnedExceptionWords = list } };
+        var updated = AddUniqueSorted(state.Settings.LearnedExceptionWords, trimmed);
+        return updated is null ? state : state with { Settings = state.Settings with { LearnedExceptionWords = updated } };
     }
 
     [ReducerMethod]
-    public static SwitcherState ReduceRemoveLearnedWord(SwitcherState state, RemoveLearnedWordAction action)
-    {
-        var list = state.Settings.LearnedExceptionWords
-            .Where(w => !string.Equals(w, action.Word, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return state with { Settings = state.Settings with { LearnedExceptionWords = list } };
-    }
+    public static SwitcherState ReduceRemoveLearnedWord(SwitcherState state, RemoveLearnedWordAction action) =>
+        state with { Settings = state.Settings with { LearnedExceptionWords = RemoveIgnoreCase(state.Settings.LearnedExceptionWords, action.Word) } };
 
     [ReducerMethod]
     public static SwitcherState ReduceClearLearnedWords(SwitcherState state, ClearLearnedWordsAction _) =>
@@ -110,48 +68,30 @@ public static class SwitcherReducers
         if (string.IsNullOrEmpty(trimmed))
             return state;
 
-        var allowed = state.Settings.AllowedOverrideApps
-            .Where(a => !string.Equals(a, trimmed, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        var allowed = RemoveIgnoreCase(state.Settings.AllowedOverrideApps, trimmed);
+        var updatedApps = AddUniqueSorted(state.Settings.ExceptionApps, trimmed);
+        return updatedApps is null
+            ? state with { Settings = state.Settings with { AllowedOverrideApps = allowed } }
+            : state with { Settings = state.Settings with { ExceptionApps = updatedApps, AllowedOverrideApps = allowed } };
+    }
 
-        if (state.Settings.ExceptionApps.Any(a => string.Equals(a, trimmed, StringComparison.OrdinalIgnoreCase)))
-            return state with { Settings = state.Settings with { AllowedOverrideApps = allowed } };
+    [ReducerMethod]
+    public static SwitcherState ReduceRemoveExceptionApp(SwitcherState state, RemoveExceptionAppAction action) =>
+        state with { Settings = state.Settings with { ExceptionApps = RemoveIgnoreCase(state.Settings.ExceptionApps, action.AppName) } };
 
-        var list = new List<string>(state.Settings.ExceptionApps) { trimmed };
+    private static List<string>? AddUniqueSorted(List<string> source, string value)
+    {
+        if (string.IsNullOrEmpty(value) ||
+            source.Any(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase)))
+        {
+            return null;
+        }
+
+        var list = new List<string>(source) { value };
         list.Sort(StringComparer.OrdinalIgnoreCase);
-        return state with { Settings = state.Settings with { ExceptionApps = list, AllowedOverrideApps = allowed } };
+        return list;
     }
 
-    [ReducerMethod]
-    public static SwitcherState ReduceRemoveExceptionApp(SwitcherState state, RemoveExceptionAppAction action)
-    {
-        var list = state.Settings.ExceptionApps
-            .Where(a => !string.Equals(a, action.AppName, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        return state with { Settings = state.Settings with { ExceptionApps = list } };
-    }
-
-    [ReducerMethod]
-    public static SwitcherState ReduceToggleAllowedOverride(SwitcherState state, ToggleAllowedOverrideAppAction action)
-    {
-        var trimmed = action.AppName.Trim().Replace(".exe", "", StringComparison.OrdinalIgnoreCase);
-        if (string.IsNullOrEmpty(trimmed)) return state;
-
-        var allowed = new List<string>(state.Settings.AllowedOverrideApps);
-        bool exists = allowed.Any(a => string.Equals(a, trimmed, StringComparison.OrdinalIgnoreCase));
-        if (exists)
-            allowed = allowed.Where(a => !string.Equals(a, trimmed, StringComparison.OrdinalIgnoreCase)).ToList();
-        else
-            allowed.Add(trimmed);
-
-        var exc = state.Settings.ExceptionApps
-            .Where(a => !string.Equals(a, trimmed, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        return state with { Settings = state.Settings with { ExceptionApps = exc, AllowedOverrideApps = allowed } };
-    }
-
-    [ReducerMethod]
-    public static SwitcherState ReduceClearHistory(SwitcherState state, ClearHistoryAction _) =>
-        state with { RecentEvents = Array.Empty<SwitchEvent>() };
+    private static List<string> RemoveIgnoreCase(List<string> source, string value) =>
+        source.Where(x => !string.Equals(x, value, StringComparison.OrdinalIgnoreCase)).ToList();
 }

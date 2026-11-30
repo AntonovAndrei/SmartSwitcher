@@ -45,60 +45,25 @@ public sealed class SwitcherEffects
     }
 
     [EffectMethod]
-    public Task HandleAddWord(AddExceptionWordAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleAddWord(AddExceptionWordAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleRemoveWord(RemoveExceptionWordAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleRemoveWord(RemoveExceptionWordAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleAddLearnedWord(AddLearnedWordAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleAddLearnedWord(AddLearnedWordAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleRemoveLearnedWord(RemoveLearnedWordAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleRemoveLearnedWord(RemoveLearnedWordAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleClearLearnedWords(ClearLearnedWordsAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleClearLearnedWords(ClearLearnedWordsAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleAddApp(AddExceptionAppAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleAddApp(AddExceptionAppAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
-    public Task HandleRemoveApp(RemoveExceptionAppAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
-
-    [EffectMethod]
-    public Task HandleToggleAllowedOverride(ToggleAllowedOverrideAppAction _, IDispatcher __)
-    {
-        PersistAndApply(_state.Value.Settings);
-        return Task.CompletedTask;
-    }
+    public Task HandleRemoveApp(RemoveExceptionAppAction _, IDispatcher __) => SaveCurrent();
 
     [EffectMethod]
     public Task HandleTogglePause(TogglePauseAction _, IDispatcher __)
@@ -127,7 +92,7 @@ public sealed class SwitcherEffects
     }
 
     [EffectMethod]
-    public Task HandleContextUpdate(UpdateContextAction action, IDispatcher _)
+    public Task HandleContextUpdate(UpdateContextAction _, IDispatcher __)
     {
         _trayService.UpdateState(_state.Value.CurrentLayout, _state.Value.IsPaused, _state.Value.Settings);
         return Task.CompletedTask;
@@ -141,31 +106,16 @@ public sealed class SwitcherEffects
     }
 
     [EffectMethod]
-    public Task HandleManualLayoutSwitch(SwitchLayoutManualAction _, IDispatcher dispatcher)
-    {
-        var target = _state.Value.CurrentLayout == KeyboardLayout.Russian
-            ? KeyboardLayout.English
-            : KeyboardLayout.Russian;
-
-        SwitchToLayout(target, dispatcher);
-        return Task.CompletedTask;
-    }
-
-    [EffectMethod]
     public Task HandleSetLayoutDirect(SetLayoutDirectAction action, IDispatcher dispatcher)
     {
-        if (action.TargetLayout != KeyboardLayout.Unknown)
-            SwitchToLayout(action.TargetLayout, dispatcher);
-        return Task.CompletedTask;
-    }
+        if (action.TargetLayout == KeyboardLayout.Unknown)
+            return Task.CompletedTask;
 
-    private void SwitchToLayout(KeyboardLayout target, IDispatcher dispatcher)
-    {
         Task.Run(() =>
         {
-            _injector.SwitchWindowLayout(IntPtr.Zero, target);
+            _injector.SwitchWindowLayout(IntPtr.Zero, action.TargetLayout);
             var actual = ActiveWindowService.GetWindowLayout(IntPtr.Zero);
-            var effective = actual != KeyboardLayout.Unknown ? actual : target;
+            var effective = actual != KeyboardLayout.Unknown ? actual : action.TargetLayout;
             _trayService.UpdateState(effective, _state.Value.IsPaused, _state.Value.Settings);
             dispatcher.Dispatch(new UpdateContextAction(
                 effective,
@@ -173,6 +123,13 @@ public sealed class SwitcherEffects
                 _state.Value.IsExcludedActiveApp,
                 _state.Value.ActiveAppExclusionReason));
         });
+        return Task.CompletedTask;
+    }
+
+    private Task SaveCurrent()
+    {
+        PersistAndApply(_state.Value.Settings);
+        return Task.CompletedTask;
     }
 
     private void PersistAndApply(AppSettings settings)

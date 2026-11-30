@@ -25,23 +25,7 @@ public sealed class ActiveWindowService
         if (hwnd == IntPtr.Zero)
             return (IntPtr.Zero, IntPtr.Zero, string.Empty, KeyboardLayout.Unknown);
 
-        var threadId = NativeMethods.GetWindowThreadProcessId(hwnd, out uint pid);
-        IntPtr focusHwnd = hwnd;
-        uint layoutThreadId = threadId;
-
-        var guiInfo = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
-        if (NativeMethods.GetGUIThreadInfo(threadId, ref guiInfo) && guiInfo.hwndFocus != IntPtr.Zero)
-        {
-            focusHwnd = guiInfo.hwndFocus;
-            var focusThreadId = NativeMethods.GetWindowThreadProcessId(focusHwnd, out _);
-            if (focusThreadId != 0)
-                layoutThreadId = focusThreadId;
-        }
-
-        var hkl = NativeMethods.GetKeyboardLayout(layoutThreadId);
-        if (hkl == IntPtr.Zero)
-            hkl = NativeMethods.GetKeyboardLayout(threadId);
-
+        var hkl = GetWindowKeyboardLayoutHandle(hwnd, out IntPtr focusHwnd, out uint pid);
         var layout = HklToLayout(hkl);
 
         if (hwnd != _lastHwnd || (DateTime.UtcNow - _lastCacheTime).TotalMilliseconds > 400)
@@ -70,22 +54,33 @@ public sealed class ActiveWindowService
         if (hwnd == IntPtr.Zero)
             return KeyboardLayout.Unknown;
 
-        var threadId = NativeMethods.GetWindowThreadProcessId(hwnd, out _);
+        return HklToLayout(GetWindowKeyboardLayoutHandle(hwnd));
+    }
+
+    public static IntPtr GetWindowKeyboardLayoutHandle(IntPtr hwnd) =>
+        GetWindowKeyboardLayoutHandle(hwnd, out _, out _);
+
+    public static IntPtr GetWindowKeyboardLayoutHandle(IntPtr hwnd, out IntPtr focusHwnd, out uint pid)
+    {
+        pid = 0;
+        focusHwnd = hwnd;
+        if (hwnd == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        uint threadId = NativeMethods.GetWindowThreadProcessId(hwnd, out pid);
         uint layoutThreadId = threadId;
 
         var guiInfo = new NativeMethods.GUITHREADINFO { cbSize = Marshal.SizeOf<NativeMethods.GUITHREADINFO>() };
         if (NativeMethods.GetGUIThreadInfo(threadId, ref guiInfo) && guiInfo.hwndFocus != IntPtr.Zero)
         {
-            var focusThreadId = NativeMethods.GetWindowThreadProcessId(guiInfo.hwndFocus, out _);
+            focusHwnd = guiInfo.hwndFocus;
+            uint focusThreadId = NativeMethods.GetWindowThreadProcessId(focusHwnd, out _);
             if (focusThreadId != 0)
                 layoutThreadId = focusThreadId;
         }
 
         var hkl = NativeMethods.GetKeyboardLayout(layoutThreadId);
-        if (hkl == IntPtr.Zero)
-            hkl = NativeMethods.GetKeyboardLayout(threadId);
-
-        return HklToLayout(hkl);
+        return hkl != IntPtr.Zero ? hkl : NativeMethods.GetKeyboardLayout(threadId);
     }
 
     public static IntPtr GetFocusWindow(IntPtr topHwnd)

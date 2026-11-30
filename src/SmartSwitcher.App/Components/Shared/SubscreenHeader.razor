@@ -1,0 +1,22 @@
+<div class="ss-subpage-header">
+    <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+        <button type="button" class="ss-back-btn" @onclick="OnBack" title="Назад">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:700;color:var(--ss-text);line-height:1.15;">@Title</div>
+            <div style="font-size:10.5px;color:var(--ss-muted);margin-top:1px;">@Subtitle</div>
+        </div>
+    </div>
+    @if (RightContent is not null)
+    {
+        @RightContent
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Subtitle { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnBack { get; set; }
+    [Parameter] public RenderFragment? RightContent { get; set; }
+}

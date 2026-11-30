@@ -6,7 +6,6 @@ using SmartSwitcher.Core.Engine;
 using SmartSwitcher.Core.Services;
 using Fluxor;
 using Microsoft.Extensions.DependencyInjection;
-using MudBlazor.Services;
 using Photino.Blazor;
 
 namespace SmartSwitcher.App;
@@ -23,6 +22,7 @@ public static class Program
     public static void Main(string[] args)
     {
         Directory.SetCurrentDirectory(AppContext.BaseDirectory);
+        System.Windows.Forms.Application.SetHighDpiMode(System.Windows.Forms.HighDpiMode.PerMonitorV2);
 
         using var mutex = new Mutex(true, MutexName, out bool createdNew);
         using var wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeEventName);
@@ -50,7 +50,6 @@ public static class Program
 
         var builder = PhotinoBlazorAppBuilder.CreateDefault(args);
 
-        builder.Services.AddMudServices();
         builder.Services.AddFluxor(o => o.ScanAssemblies(typeof(Program).Assembly));
 
         builder.Services.AddSingleton(settingsStore);

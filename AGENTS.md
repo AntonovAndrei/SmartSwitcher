@@ -5,8 +5,7 @@
 
 ## Tech Stack
 - **Language / Runtime:** C# / **.NET 10** (`net10.0` for Core & Tests, `net10.0-windows` for App)
-- **Desktop UI:** `Photino.Blazor` `4.0.13` (WebView2 native desktop host, DPI-scaled compact tray utility window)
-- **UI Components:** `MudBlazor` `8.15.0`
+- **Desktop UI:** `Photino.Blazor` `4.0.13` (WebView2 native desktop host, DPI-scaled compact tray utility window via `Application.SetHighDpiMode(HighDpiMode.PerMonitorV2)`)
 - **State Management:** `Fluxor.Blazor.Web` `6.11.0`
 - **Windows Integration:** Win32 P/Invoke (`WH_KEYBOARD_LL`, `WH_MOUSE_LL`, `SendInput`, `WM_INPUTLANGCHANGEREQUEST`, `GetGUIThreadInfo`, `UpdateLayeredWindow` `ULW_ALPHA`, DWM titlebar sync & `WM_SETICON`), `System.Windows.Forms.NotifyIcon` (tray), `System.Windows.Automation`, Registry autostart (`HKCU\...\Run`), `EventWaitHandle` single-instance wake-up.
 
@@ -53,18 +52,19 @@ SmartSwitcher/
 │   │   └── Services/
 │   │       ├── SettingsStore.cs            # JSON persistence at %APPDATA%\SmartSwitcher\settings.json
 │   │       └── SmartConfigSerializer.cs    # Unified .ssconfig v1 export/import serializer
-│   └── SmartSwitcher.App/                  # net10.0-windows Photino.Blazor + MudBlazor + Fluxor + Win32
+│   └── SmartSwitcher.App/                  # net10.0-windows Photino.Blazor + Fluxor + Win32
 │       ├── Resources/app.ico               # Multi-resolution SmartSwitcher icon
 │       ├── Program.cs                      # DI, DPI-scaled compact window, boot guard, WakeListener
 │       ├── Theme/PaletteCatalog.cs         # 8 contrasting Light/Dark Claude Atelier palettes
-│       ├── Win32/                          # Hook service, TextInjector, Layered overlays (CaretBadge, AtelierToast), Tray, DWM
+│       ├── Win32/                          # Hook service, TextInjector, LayeredOverlayForm overlays, Tray, DWM, FileDialogs
 │       ├── Store/                          # Fluxor state + SwitcherRuntimeBridge
-│       └── Components/                     # Dashboard + Keys/Exceptions/Appearance/System drill-down views
+│       └── Components/                     # Dashboard, Shared/SubscreenHeader, & Keys/Exceptions/Appearance/System views
 ├── scripts/
 │   ├── install.ps1                         # Installs dist to %LOCALAPPDATA%\Programs\SmartSwitcher, shortcut & autostart
 │   └── run_benchmark.ps1                   # 1,500+ RU/EN words & 120-phrase accuracy benchmark runner
 └── tests/
     └── SmartSwitcher.Core.Tests/
+        ├── TypingSimulator.cs              # Shared DictionaryFixture & physical-key typing simulator
         ├── EngineTests.cs                  # Core, tricks, CapsLock, case cycling, mid-word & serializer unit tests
         └── CorpusBenchmarkTests.cs         # Top 1,500 RU, top 1,500 EN & 120-phrase benchmarks
 ```

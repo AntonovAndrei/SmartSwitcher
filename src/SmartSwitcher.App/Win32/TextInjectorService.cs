@@ -136,11 +136,61 @@ public sealed class TextInjectorService
     /// </summary>
     public (string Original, string Converted, KeyboardLayout From, KeyboardLayout To)? TryConvertSelection(IntPtr targetHwnd)
     {
-        string? resultOriginal = null;
-        string? resultConverted = null;
         KeyboardLayout from = KeyboardLayout.Unknown;
         KeyboardLayout to = KeyboardLayout.Unknown;
 
+        if (TryTransformSelection(
+                releaseAllModifiers: false,
+                copied =>
+                {
+                    var (converted, f, t) = LayoutMapper.AutoConvertSelection(copied);
+                    if (string.Equals(converted, copied, StringComparison.Ordinal))
+                        return (null, null);
+
+                    from = f;
+                    to = t;
+                    return (converted, () => SwitchWindowLayout(targetHwnd, t));
+                },
+                out var orig,
+                out var conv))
+        {
+            return (orig!, conv!, from, to);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Cycles letter casing (lower -> Sentence -> UPPER) on currently selected text while preserving clipboard.
+    /// </summary>
+    public (string Original, string Converted)? TryCycleSelectionCase()
+    {
+        if (TryTransformSelection(
+                releaseAllModifiers: true,
+                copied =>
+                {
+                    var converted = CaseAndCapsEngine.CycleCase(copied);
+                    return string.Equals(converted, copied, StringComparison.Ordinal)
+                        ? (null, null)
+                        : (converted, null);
+                },
+                out var orig,
+                out var conv))
+        {
+            return (orig!, conv!);
+        }
+
+        return null;
+    }
+
+    private static bool TryTransformSelection(
+        bool releaseAllModifiers,
+        Func<string, (string? Converted, Action? BeforePaste)> transform,
+        out string? resultOriginal,
+        out string? resultConverted)
+    {
+        string? orig = null;
+        string? conv = null;
         var done = new ManualResetEventSlim(false);
 
         var staThread = new Thread(() =>
@@ -159,13 +209,13 @@ public sealed class TextInjectorService
                 }
                 catch { }
 
-                var sentinel = $"__SMARTSWITCHER_SENTINEL_{Guid.NewGuid():N}__";
+                var sentinel = $"__SMARTSWITCHER_CLIP_{Guid.NewGuid():N}__";
                 try { System.Windows.Forms.Clipboard.SetText(sentinel); } catch { }
 
-                ReleaseModifiers();
-                Thread.Sleep(25);
+                ReleaseModifiers(includeNonShift: releaseAllModifiers);
+                Thread.Sleep(30);
                 SendCtrlKey((ushort)'C');
-                Thread.Sleep(120);
+                Thread.Sleep(125);
 
                 string? copied = null;
                 try
@@ -177,18 +227,16 @@ public sealed class TextInjectorService
 
                 if (!string.IsNullOrEmpty(copied) && copied != sentinel)
                 {
-                    var (converted, f, t) = LayoutMapper.AutoConvertSelection(copied);
-                    if (!string.Equals(converted, copied, StringComparison.Ordinal))
+                    var (converted, beforePaste) = transform(copied);
+                    if (!string.IsNullOrEmpty(converted))
                     {
-                        resultOriginal = copied;
-                        resultConverted = converted;
-                        from = f;
-                        to = t;
+                        orig = copied;
+                        conv = converted;
 
                         try { System.Windows.Forms.Clipboard.SetText(converted); } catch { }
                         Thread.Sleep(35);
 
-                        SwitchWindowLayout(targetHwnd, t);
+                        beforePaste?.Invoke();
                         SendCtrlKey((ushort)'V');
                         Thread.Sleep(160);
                     }
@@ -216,95 +264,11 @@ public sealed class TextInjectorService
         staThread.SetApartmentState(ApartmentState.STA);
         staThread.IsBackground = true;
         staThread.Start();
-        done.Wait(900);
-
-        if (resultOriginal is not null && resultConverted is not null)
-            return (resultOriginal, resultConverted, from, to);
-
-        return null;
-    }
-
-    /// <summary>
-    /// Cycles letter casing (lower -> Sentence -> UPPER) on currently selected text while preserving clipboard.
-    /// </summary>
-    public (string Original, string Converted)? TryCycleSelectionCase(IntPtr targetHwnd)
-    {
-        string? resultOriginal = null;
-        string? resultConverted = null;
-
-        var done = new ManualResetEventSlim(false);
-        var staThread = new Thread(() =>
-        {
-            try
-            {
-                string? savedText = null;
-                bool hadText = false;
-                try
-                {
-                    if (System.Windows.Forms.Clipboard.ContainsText())
-                    {
-                        savedText = System.Windows.Forms.Clipboard.GetText();
-                        hadText = true;
-                    }
-                }
-                catch { }
-
-                var sentinel = $"__SMARTSWITCHER_CASE_{Guid.NewGuid():N}__";
-                try { System.Windows.Forms.Clipboard.SetText(sentinel); } catch { }
-
-                ReleaseModifiers(includeNonShift: true);
-                Thread.Sleep(30);
-                SendCtrlKey((ushort)'C');
-                Thread.Sleep(125);
-
-                string? copied = null;
-                try
-                {
-                    if (System.Windows.Forms.Clipboard.ContainsText())
-                        copied = System.Windows.Forms.Clipboard.GetText();
-                }
-                catch { }
-
-                if (!string.IsNullOrEmpty(copied) && copied != sentinel)
-                {
-                    var converted = CaseAndCapsEngine.CycleCase(copied);
-                    if (!string.Equals(converted, copied, StringComparison.Ordinal))
-                    {
-                        resultOriginal = copied;
-                        resultConverted = converted;
-
-                        try { System.Windows.Forms.Clipboard.SetText(converted); } catch { }
-                        Thread.Sleep(35);
-                        SendCtrlKey((ushort)'V');
-                        Thread.Sleep(160);
-                    }
-                }
-
-                try
-                {
-                    if (hadText && savedText is not null)
-                        System.Windows.Forms.Clipboard.SetText(savedText);
-                    else
-                        System.Windows.Forms.Clipboard.Clear();
-                }
-                catch { }
-            }
-            catch { }
-            finally
-            {
-                done.Set();
-            }
-        });
-
-        staThread.SetApartmentState(ApartmentState.STA);
-        staThread.IsBackground = true;
-        staThread.Start();
         done.Wait(950);
 
-        if (resultOriginal is not null && resultConverted is not null)
-            return (resultOriginal, resultConverted);
-
-        return null;
+        resultOriginal = orig;
+        resultConverted = conv;
+        return resultOriginal is not null && resultConverted is not null;
     }
 
     public static void ReplayHardwareKey(uint vkCode, uint scanCode, bool shiftDown)

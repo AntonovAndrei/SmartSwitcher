@@ -6,11 +6,6 @@ using Xunit;
 
 namespace SmartSwitcher.Core.Tests;
 
-public sealed class DictionaryFixture
-{
-    public DictionaryProvider Dictionaries { get; } = new();
-}
-
 public sealed class EngineTests : IClassFixture<DictionaryFixture>
 {
     private readonly DictionaryProvider _dict;
@@ -96,7 +91,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     {
         var engine = new SwitcherEngine(_settings, _dict);
 
-        var output = SimulateTyping(engine, "ghbdtn b gjrf ", KeyboardLayout.English);
+        var output = TypingSimulator.Type(engine, "ghbdtn b gjrf ", KeyboardLayout.English);
         Assert.Equal("привет и пока ", output);
     }
 
@@ -135,7 +130,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_SwitchesFullRussianSentencesFromEnLayout(string typed, string expected)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var actual = SimulateTyping(engine, typed, KeyboardLayout.English);
+        var actual = TypingSimulator.Type(engine, typed, KeyboardLayout.English);
         Assert.Equal(expected, actual);
     }
 
@@ -149,7 +144,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_SwitchesEnglishSentencesFromRuLayout(string typed, string expected)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var actual = SimulateTyping(engine, typed, KeyboardLayout.Russian);
+        var actual = TypingSimulator.Type(engine, typed, KeyboardLayout.Russian);
         Assert.Equal(expected, actual);
     }
 
@@ -161,7 +156,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_ZeroFalsePositives_OnValidEnglishText(string validEnglish)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var actual = SimulateTyping(engine, validEnglish, KeyboardLayout.English, autoSwitchSystemLayout: false);
+        var actual = TypingSimulator.Type(engine, validEnglish, KeyboardLayout.English, autoSwitchSystemLayout: false);
         Assert.Equal(validEnglish, actual);
     }
 
@@ -172,7 +167,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_ZeroFalsePositives_OnValidRussianText(string validRussian)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var actual = SimulateTyping(engine, validRussian, KeyboardLayout.Russian, autoSwitchSystemLayout: false);
+        var actual = TypingSimulator.Type(engine, validRussian, KeyboardLayout.Russian, autoSwitchSystemLayout: false);
         Assert.Equal(validRussian, actual);
     }
 
@@ -186,7 +181,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_HandlesTrailingPunctuationCorrectly(string typed, string expected)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var actual = SimulateTyping(engine, typed + " ", KeyboardLayout.English);
+        var actual = TypingSimulator.Type(engine, typed + " ", KeyboardLayout.English);
         Assert.Equal(expected + " ", actual);
     }
 
@@ -413,7 +408,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_FixesChainedAutoSwitchAndCapsLock_AndRequestsCapsOff()
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var (text, finalLayout, capsStillOn, commands) = SimulateTypingDetailed(
+        var (text, finalLayout, capsStillOn, commands) = TypingSimulator.TypeDetailed(
             engine, "gHBDTN ", KeyboardLayout.English, initialCapsOn: true);
 
         Assert.Equal("Привет ", text);
@@ -462,7 +457,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
         string typedWithoutSpace, KeyboardLayout startLayout, string expectedText, KeyboardLayout expectedLayout)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var (actual, finalLayout, _, commands) = SimulateTypingDetailed(engine, typedWithoutSpace, startLayout);
+        var (actual, finalLayout, _, commands) = TypingSimulator.TypeDetailed(engine, typedWithoutSpace, startLayout);
 
         Assert.Equal(expectedText, actual);
         Assert.Equal(expectedLayout, finalLayout);
@@ -507,7 +502,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_MidWord_ZeroFalsePositivesOnRightLayoutWords(string typedWithoutSpace, KeyboardLayout layout)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var (actual, finalLayout, _, commands) = SimulateTypingDetailed(engine, typedWithoutSpace, layout);
+        var (actual, finalLayout, _, commands) = TypingSimulator.TypeDetailed(engine, typedWithoutSpace, layout);
 
         Assert.Equal(typedWithoutSpace, actual);
         Assert.Equal(layout, finalLayout);
@@ -588,7 +583,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
         string typed, KeyboardLayout startLayout, string expectedText, KeyboardLayout expectedLayout)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var res = SimulateTypingDetailed(engine, typed, startLayout);
+        var res = TypingSimulator.TypeDetailed(engine, typed, startLayout);
 
         Assert.Equal(expectedText, res.Text);
         Assert.Equal(expectedLayout, res.FinalLayout);
@@ -603,7 +598,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     public void SwitcherEngine_ZeroFalsePositives_OnEnglishSingleLettersAndAcronyms(string validEnglish)
     {
         var engine = new SwitcherEngine(_settings, _dict);
-        var res = SimulateTypingDetailed(engine, validEnglish, KeyboardLayout.English);
+        var res = TypingSimulator.TypeDetailed(engine, validEnglish, KeyboardLayout.English);
 
         Assert.Equal(validEnglish, res.Text);
         Assert.Equal(KeyboardLayout.English, res.FinalLayout);
@@ -614,7 +609,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
     {
         // 1. Retroactive undo: "d ljvt " -> "в доме ", then Undo -> restores "d ljvt " cleanly
         var engineRetro = new SwitcherEngine(_settings, _dict);
-        var retro = SimulateTypingDetailed(engineRetro, "d ljvt ", KeyboardLayout.English);
+        var retro = TypingSimulator.TypeDetailed(engineRetro, "d ljvt ", KeyboardLayout.English);
         Assert.Equal("в доме ", retro.Text);
         Assert.Equal(KeyboardLayout.Russian, retro.FinalLayout);
 
@@ -630,7 +625,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
         string? learned = null;
         engineSingle.OnWordLearned += w => learned = w;
 
-        var single = SimulateTypingDetailed(engineSingle, "e ", KeyboardLayout.English);
+        var single = TypingSimulator.TypeDetailed(engineSingle, "e ", KeyboardLayout.English);
         Assert.Equal("у ", single.Text);
 
         var undoSingle = engineSingle.OnManualConvertOrUndo(KeyboardLayout.Russian, preferUndo: true);
@@ -639,99 +634,7 @@ public sealed class EngineTests : IClassFixture<DictionaryFixture>
         Assert.Null(learned);
 
         // Next time user types "e " again in this session, it STILL switches to "у "
-        var retype = SimulateTypingDetailed(engineSingle, "e ", KeyboardLayout.English);
+        var retype = TypingSimulator.TypeDetailed(engineSingle, "e ", KeyboardLayout.English);
         Assert.Equal("у ", retype.Text);
-    }
-
-    private static (string Text, KeyboardLayout FinalLayout, bool CapsOn, List<EngineCommand> Commands) SimulateTypingDetailed(
-        SwitcherEngine engine,
-        string input,
-        KeyboardLayout startLayout,
-        bool initialCapsOn = false)
-    {
-        var buffer = new List<char>();
-        var commands = new List<EngineCommand>();
-        var layout = startLayout;
-        bool capsOn = initialCapsOn;
-
-        foreach (char rawChar in input)
-        {
-            char physicalChar = rawChar;
-            if (initialCapsOn && !capsOn && char.IsLetter(physicalChar))
-            {
-                // Hardware CapsLock is now OFF, so unshifted keys typed in input-Caps-ON become lowercase
-                physicalChar = char.IsUpper(physicalChar) ? char.ToLowerInvariant(physicalChar) : char.ToUpperInvariant(physicalChar);
-            }
-
-            char typedChar = layout != startLayout
-                ? LayoutMapper.Convert(physicalChar.ToString(), startLayout, layout)[0]
-                : physicalChar;
-
-            var cmd = engine.OnCharacterTyped(typedChar, layout, isExcludedContext: false, capsLockOn: capsOn);
-            if (cmd is not null)
-            {
-                commands.Add(cmd);
-                if (!cmd.SuppressTriggerKey)
-                    buffer.Add(typedChar);
-
-                int remove = Math.Min(cmd.BackspaceCount, buffer.Count);
-                buffer.RemoveRange(buffer.Count - remove, remove);
-
-                if (cmd.SwitchSystemLayout)
-                    layout = cmd.ToLayout;
-
-                if (cmd.TurnOffCapsLock)
-                    capsOn = false;
-
-                buffer.AddRange(cmd.ReplacementText);
-            }
-            else
-            {
-                buffer.Add(typedChar);
-            }
-        }
-
-        return (new string(buffer.ToArray()), layout, capsOn, commands);
-    }
-
-    private static string SimulateTyping(
-        SwitcherEngine engine,
-        string input,
-        KeyboardLayout startLayout,
-        bool autoSwitchSystemLayout = true)
-    {
-        var buffer = new List<char>();
-        var layout = startLayout;
-
-        foreach (char rawChar in input)
-        {
-            char typedChar = rawChar;
-            // If system layout flipped mid-sentence during test, translate subsequent keystrokes as physical keys would!
-            if (autoSwitchSystemLayout && layout != startLayout)
-            {
-                typedChar = LayoutMapper.Convert(rawChar.ToString(), startLayout, layout)[0];
-            }
-
-            var cmd = engine.OnCharacterTyped(typedChar, layout, isExcludedContext: false);
-            if (cmd is not null)
-            {
-                if (!cmd.SuppressTriggerKey)
-                    buffer.Add(typedChar);
-
-                int remove = Math.Min(cmd.BackspaceCount, buffer.Count);
-                buffer.RemoveRange(buffer.Count - remove, remove);
-
-                if (cmd.SwitchSystemLayout && autoSwitchSystemLayout)
-                    layout = cmd.ToLayout;
-
-                buffer.AddRange(cmd.ReplacementText);
-            }
-            else
-            {
-                buffer.Add(typedChar);
-            }
-        }
-
-        return new string(buffer.ToArray());
     }
 }

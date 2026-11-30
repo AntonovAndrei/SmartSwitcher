@@ -2,6 +2,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace SmartSwitcher.App.Win32;
 
@@ -87,5 +88,36 @@ internal static class LayeredWindowHelper
         path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90f, 90f);
         path.CloseFigure();
         return path;
+    }
+}
+
+/// <summary>
+/// Non-activating click-through topmost Form configured for UpdateLayeredWindow rendering.
+/// </summary>
+internal sealed class LayeredOverlayForm : Form
+{
+    public LayeredOverlayForm(Size size)
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        StartPosition = FormStartPosition.Manual;
+        Size = size;
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= NativeMethods.WS_EX_LAYERED
+                          | NativeMethods.WS_EX_NOACTIVATE
+                          | NativeMethods.WS_EX_TOOLWINDOW
+                          | NativeMethods.WS_EX_TRANSPARENT
+                          | NativeMethods.WS_EX_TOPMOST;
+            return cp;
+        }
     }
 }

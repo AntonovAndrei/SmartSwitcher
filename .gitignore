@@ -2,6 +2,10 @@ bin/
 obj/
 dist/
 .vs/
+.VSCodeCounter/
 *.user
 *.suo
+*.log
 TestResults/
+.DS_Store
+Thumbs.db

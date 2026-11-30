@@ -37,7 +37,7 @@ public sealed class CaretBadgeService : IDisposable
     private Thread? _uiThread;
     private SynchronizationContext? _syncContext;
     private readonly ManualResetEventSlim _ready = new(false);
-    private CaretBadgeForm? _form;
+    private LayeredOverlayForm? _form;
 
     private System.Windows.Forms.Timer? _holdTimer;
     private System.Windows.Forms.Timer? _fadeTimer;
@@ -67,8 +67,7 @@ public sealed class CaretBadgeService : IDisposable
             try
             {
                 Application.EnableVisualStyles();
-                _form = new CaretBadgeForm();
-                _form.Size = new Size(CanvasWidth, CanvasHeight);
+                _form = new LayeredOverlayForm(new Size(CanvasWidth, CanvasHeight));
                 var _ = _form.Handle;
                 _syncContext = new WindowsFormsSynchronizationContext();
 
@@ -340,33 +339,5 @@ public sealed class CaretBadgeService : IDisposable
             HideImmediateOnUi();
             Application.ExitThread();
         }, null);
-    }
-
-    private sealed class CaretBadgeForm : Form
-    {
-        public CaretBadgeForm()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            TopMost = true;
-            StartPosition = FormStartPosition.Manual;
-            Size = new Size(CanvasWidth, CanvasHeight);
-        }
-
-        protected override bool ShowWithoutActivation => true;
-
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= NativeMethods.WS_EX_LAYERED
-                              | NativeMethods.WS_EX_NOACTIVATE
-                              | NativeMethods.WS_EX_TOOLWINDOW
-                              | NativeMethods.WS_EX_TRANSPARENT
-                              | NativeMethods.WS_EX_TOPMOST;
-                return cp;
-            }
-        }
     }
 }
