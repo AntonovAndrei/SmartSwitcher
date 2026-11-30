@@ -71,10 +71,10 @@ public static class Program
 
         // Compact tray-utility window tailored to Claude Atelier popover proportions & system DPI
         double dpiScale = NativeMethods.GetSystemDpiScale();
-        int initW = (int)Math.Round(424 * dpiScale);
-        int initH = (int)Math.Round(592 * dpiScale);
-        int minW = (int)Math.Round(404 * dpiScale);
-        int minH = (int)Math.Round(556 * dpiScale);
+        int initW = (int)Math.Round(388 * dpiScale);
+        int initH = (int)Math.Round(493 * dpiScale);
+        int minW = initW;
+        int minH = initH;
         DiagnosticLog.Write($"Window DPI scale={dpiScale:0.00}, size={initW}x{initH}");
 
         app.MainWindow
